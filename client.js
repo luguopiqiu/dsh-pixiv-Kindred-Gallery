@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
 
     /* 这一份前端是哪个版本：跟 /status 回的 version 一比就知道界面是不是旧的。
        插件的前端 bundle 只在启动/刷新时从磁盘取，所以旧的那份里没有新代码，只能整页重取。 */
-    const CLIENT_BUILD = '1.7.7'
+    const CLIENT_BUILD = '1.7.8'
     /* 按过刷新之后要有个看得见的交代：整页重取这件事本身没有反馈，只能自己留个记号。
        宿主那边 F5 才是真重载（自己的 Ctrl+R 监视常被截胡），所以不能靠「有没有走 pgReload」判断，
        改成每次加载都盖一个时间戳：上一枚还在、而且很近，就是刚刷新过。 */
@@ -624,7 +624,7 @@ pgDialogKeys()
       }, [req])
       const ok = () => onDone(req.kind === 'prompt' ? val : true)
       const cancel = () => onDone(req.kind === 'prompt' ? null : false)
-      return h('div', { 'data-pg-modal': '', style: { zIndex: 400 }, onClick: cancel },
+      return h('div', { 'data-pg-modal': '', style: { zIndex: 10060 }, onClick: cancel },
         h('div', { 'data-pg-sheet': '', style: { maxWidth: '540px' }, onClick: (e) => e.stopPropagation() },
           h('div', { 'data-pg-title': '', 'data-long': (String(req.title || '').includes('\n') || String(req.title || '').length > 42) ? '' : undefined }, req.title || ''),
           req.message ? h('div', { 'data-pg-note': '', style: { whiteSpace: 'pre-wrap', lineHeight: 1.6 } }, req.message) : null,
@@ -2272,6 +2272,8 @@ function DoneFx({ perfect, text, tone }) {
     const isSpecialTagName = (x) => /^(r-?18g?|ai|ai生成|ai作画|生成ai)$/i.test(String(x || '').trim())
 
     const CSS = `
+/* 插件里所有文字都能选中、Ctrl+C 复制：盖掉下面那些 user-select:none。只作用于本插件的容器，不动别的插件 */
+[data-pg-page],[data-pg-page] *,[data-pg-modal],[data-pg-modal] *,[data-pg-lightbox],[data-pg-lightbox] *,[data-pg-settings-sheet],[data-pg-settings-sheet] *,[data-pg-secmodal],[data-pg-secmodal] *{-webkit-user-select:text !important;user-select:text !important;}
 [data-pg-page]{position:relative;display:flex;flex-direction:column;gap:12px;padding:10px 12px 6px;min-height:0;color:var(--dsw-alias-label-primary,inherit);font-size:13px;}
 [data-pg-page]{width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:hidden;}
 [data-pg-page][data-pg-theme="dark"]{background:#0f141c;}
@@ -2309,6 +2311,60 @@ function DoneFx({ perfect, text, tone }) {
 [data-pg-theme="light"] [data-pg-subitem][data-pg-subitem-act][data-pg-subitem-hot]:hover{border-color:#dc2626;color:#991b1b;background:rgba(220,38,38,.07);}
 [data-pg-subitem][data-pg-subitem-act]:disabled{cursor:default;opacity:.6;border-color:rgba(148,163,184,.3);color:rgba(148,163,184,.75);}
 [data-pg-subsep]{opacity:.45;}
+[data-pg-undelbtn]{cursor:pointer;font:inherit;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid rgba(239,68,68,.8);background:rgba(239,68,68,.08);color:#ef4444;}
+[data-pg-undelbtn]:hover{background:rgba(239,68,68,.18);border-color:#dc2626;}
+[data-pg-theme="light"] [data-pg-undelbtn]{color:#b91c1c;border-color:rgba(185,28,28,.65);}
+/* 待删弹窗：整块统计 + 逐条表格 + 底部红字 */
+[data-pg-trmask]{position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;padding:3vh 2vw;background:rgba(4,8,16,.62);backdrop-filter:blur(3px);}
+[data-pg-trsheet]{width:min(96vw,1180px);height:min(88vh,900px);display:flex;flex-direction:column;border-radius:16px;border:1px solid rgba(148,163,184,.42);background:#0d1420;box-shadow:0 34px 80px rgba(0,0,0,.62);overflow:hidden;color:#e8eefb;font-size:13px;}
+[data-pg-theme="light"] [data-pg-trsheet]{background:#ffffff;border-color:rgba(148,163,184,.5);color:#1f2937;box-shadow:0 30px 70px rgba(15,23,42,.28);}
+[data-pg-trhead]{display:flex;align-items:flex-start;gap:10px;padding:16px 18px 12px;border-bottom:1px solid rgba(148,163,184,.26);}
+[data-pg-trtitlebar]{font-size:16px;font-weight:900;letter-spacing:.3px;}
+[data-pg-trsub]{margin-top:5px;font-size:11.5px;line-height:1.6;color:rgba(203,213,225,.82);}
+[data-pg-theme="light"] [data-pg-trsub]{color:#475569;}
+[data-pg-trclose]{flex:0 0 auto;cursor:pointer;border:1px solid rgba(148,163,184,.4);background:transparent;color:inherit;font:inherit;font-size:13px;line-height:1;padding:6px 9px;border-radius:8px;}
+[data-pg-trclose]:hover{background:rgba(148,163,184,.18);}
+[data-pg-trstats]{display:flex;gap:10px;flex-wrap:wrap;padding:12px 18px;border-bottom:1px solid rgba(148,163,184,.2);background:rgba(148,163,184,.06);}
+[data-pg-tstat]{display:flex;flex-direction:column;gap:2px;min-width:96px;padding:8px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.3);background:rgba(148,163,184,.08);}
+[data-pg-tstat] b{font-size:17px;font-weight:900;letter-spacing:.2px;}
+[data-pg-tstat] span{font-size:11px;color:rgba(203,213,225,.78);}
+[data-pg-theme="light"] [data-pg-tstat]{border-color:rgba(148,163,184,.42);background:#f1f5f9;}
+[data-pg-theme="light"] [data-pg-tstat] span{color:#475569;}
+[data-pg-tstat][data-pg-tstat="warn"]{border-color:rgba(248,113,113,.6);background:rgba(239,68,68,.12);}
+[data-pg-tstat][data-pg-tstat="warn"] b{color:#fca5a5;}
+[data-pg-theme="light"] [data-pg-tstat][data-pg-tstat="warn"]{background:rgba(239,68,68,.08);}
+[data-pg-theme="light"] [data-pg-tstat][data-pg-tstat="warn"] b{color:#b91c1c;}
+[data-pg-trtable]{flex:1 1 auto;min-height:0;overflow:auto;padding:6px 12px 10px;}
+[data-pg-trrow]{display:grid;grid-template-columns:64px 96px minmax(90px,0.9fr) minmax(140px,2.2fr) 84px 62px;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;font-size:12px;}
+[data-pg-trrow]:hover{background:rgba(148,163,184,.12);}
+[data-pg-trrow][data-head]{position:sticky;top:0;z-index:2;background:#111a28;font-size:11px;font-weight:800;color:rgba(203,213,225,.9);border-bottom:1px solid rgba(148,163,184,.26);border-radius:0;}
+[data-pg-theme="light"] [data-pg-trrow][data-head]{background:#f8fafc;color:#334155;}
+[data-pg-trrow][data-kind="card"] [data-pg-trkind]{color:#fbbf24;}
+[data-pg-trrow][data-kind="unscored"] [data-pg-trkind]{color:#fca5a5;}
+[data-pg-trkind]{font-size:11px;font-weight:800;}
+[data-pg-trpid]{font-variant-numeric:tabular-nums;color:rgba(203,213,225,.92);}
+[data-pg-theme="light"] [data-pg-trpid]{color:#334155;}
+[data-pg-trauthor]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:rgba(226,232,240,.92);}
+[data-pg-theme="light"] [data-pg-trauthor]{color:#1f2937;}
+[data-pg-trtitle]{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:rgba(226,232,240,.86);}
+[data-pg-theme="light"] [data-pg-trtitle]{color:#334155;}
+[data-pg-trsize]{text-align:right;font-variant-numeric:tabular-nums;color:rgba(203,213,225,.88);}
+[data-pg-theme="light"] [data-pg-trsize]{color:#475569;}
+[data-pg-trgo]{justify-self:end;cursor:pointer;font:inherit;font-size:11px;font-weight:800;padding:3px 9px;border-radius:999px;border:1px solid rgba(56,189,248,.6);background:rgba(56,189,248,.1);color:#7dd3fc;}
+[data-pg-trgo]:hover{border-color:#38bdf8;color:#e0f2fe;background:rgba(56,189,248,.22);}
+[data-pg-theme="light"] [data-pg-trgo]{border-color:rgba(2,132,199,.55);color:#0369a1;background:rgba(2,132,199,.08);}
+[data-pg-trempty]{padding:16px 8px;font-size:12px;color:rgba(148,163,184,.9);}
+[data-pg-unscoredbox]{flex:0 0 auto;max-height:32vh;display:flex;flex-direction:column;border-top:1px solid rgba(248,113,113,.42);background:rgba(239,68,68,.07);}
+[data-pg-theme="light"] [data-pg-unscoredbox]{background:rgba(239,68,68,.05);}
+[data-pg-unscoredhead]{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 18px 8px;font-size:11.5px;color:#fca5a5;}
+[data-pg-unscoredhead] b{font-size:12.5px;font-weight:900;color:#fecaca;}
+[data-pg-theme="light"] [data-pg-unscoredhead]{color:#b91c1c;}
+[data-pg-theme="light"] [data-pg-unscoredhead] b{color:#991b1b;}
+[data-pg-trtable][data-sub]{padding:0 12px 10px;}
+[data-pg-trfoot]{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid rgba(148,163,184,.26);background:rgba(148,163,184,.05);}
+[data-pg-trwarn]{flex:1 1 320px;min-width:0;font-size:11.5px;font-weight:800;line-height:1.6;color:#ef4444;}
+[data-pg-theme="light"] [data-pg-trwarn]{color:#b91c1c;}
+[data-pg-tracts]{display:flex;gap:8px;align-items:center;}
 [data-pg-sub]{font-size:11px;color:var(--dsw-alias-label-tertiary,#8b919a);}
 [data-pg-grow]{flex:1;min-width:8px;}
 [data-pg-tabs]{display:flex;gap:3px;padding:3px;border-radius:10px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.10));}
@@ -2392,6 +2448,27 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
 [data-pg-toastcard] [data-pg-pfrow] span{font-size:11px;line-height:1.5;margin-top:2px;}
 [data-pg-toastcard] [data-pg-pfcheck]{width:20px;height:20px;font-size:11px;}
 [data-pg-toastcard] [data-pg-pfspin]{width:13px;height:13px;margin-top:3px;}
+/* 手动收录进度：右下角常驻小卡，跨界面可见（主页与检索面板各挂一份） */
+[data-pg-jobcard]{position:fixed;right:18px;bottom:78px;z-index:9990;width:min(326px,86vw);display:flex;flex-direction:column;gap:6px;padding:11px 13px;border-radius:13px;background:var(--dsw-alias-bg-layer-1,#171a20);border:1px solid rgba(56,189,248,.42);box-shadow:0 16px 40px rgba(0,0,0,.42);font-size:12px;line-height:1.5;color:var(--dsw-alias-label-primary,#e5e7eb);animation:pgtoastin .16s ease-out;}
+[data-pg-jobcard][data-done]{border-color:rgba(34,197,94,.52);}
+[data-pg-jobcard][data-fail]{border-color:rgba(248,113,113,.55);}
+[data-pg-jobhead]{display:flex;align-items:center;gap:8px;}
+[data-pg-jobhead] b{flex:1 1 auto;min-width:0;font-size:12.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+[data-pg-jobpct]{font-size:12px;font-weight:800;color:#7dd3fc;font-variant-numeric:tabular-nums;}
+[data-pg-jobcard][data-done] [data-pg-jobpct]{color:#86efac;}
+[data-pg-jobbarc]{height:5px;border-radius:99px;background:rgba(127,127,127,.24);overflow:hidden;}
+[data-pg-jobbarc] i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#38bdf8,#22c55e);transition:width .22s ease;}
+[data-pg-jobrow]{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dsw-alias-label-secondary,#9aa4b2);}
+[data-pg-jobrow][data-state="run"]{color:var(--dsw-alias-label-primary,#e5e7eb);font-weight:700;}
+[data-pg-jobrow][data-state="done"]{color:#86efac;}
+[data-pg-jobrow][data-state="fail"]{color:#fca5a5;}
+[data-pg-jobdot]{width:12px;flex:0 0 auto;text-align:center;font-weight:800;}
+[data-pg-joblabel]{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+[data-pg-jobval]{flex:0 0 auto;font-variant-numeric:tabular-nums;font-weight:800;}
+[data-pg-jobnote]{font-size:11px;line-height:1.5;color:var(--dsw-alias-label-tertiary,#8b919a);}
+/* 卡片（轮次详情）里每件作品也要带分数：评过的显示分数，没评的显式写「未评分」 */
+[data-pg-workscore]{position:absolute;right:6px;bottom:6px;z-index:2;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:800;line-height:16px;color:#0b1220;background:rgba(250,204,21,.94);box-shadow:0 2px 8px rgba(0,0,0,.35);}
+[data-pg-workscore][data-none]{color:rgba(226,232,240,.9);background:rgba(30,41,59,.86);border:1px solid rgba(148,163,184,.45);}
 [data-pg-pfrow]{display:flex;align-items:flex-start;gap:10px;}
 [data-pg-pfrow] b{display:block;font-size:14px;font-weight:750;color:var(--pg-fg1);}
 [data-pg-pfrow] span{display:block;font-size:12px;line-height:1.55;color:rgba(148,163,184,.95);margin-top:3px;}
@@ -2571,6 +2648,7 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
 [data-pg-toolbar] .box{display:flex;flex-direction:column;gap:5px;}
 [data-pg-stats]{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--dsw-alias-label-tertiary,#8b919a);}
 [data-pg-stats] b{color:var(--dsw-alias-label-primary,inherit);font-size:13px;}
+[data-pg-lowwarn]{margin-top:4px;font-size:11.5px;font-weight:800;line-height:1.6;color:#ef4444;}
 [data-pg-divider]{height:1px;background:var(--dsw-alias-bg-layer-3,rgba(127,127,127,.2));}
 [data-pg-lib]{display:grid;grid-template-columns:180px minmax(0,1fr);gap:14px;align-items:start;}
 [data-pg-side]{display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:calc(100vh - 205px);min-height:360px;overflow:hidden;}
@@ -2684,6 +2762,9 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
 [data-pg-tutorial] [data-pg-tutlead]{margin:10px 0 4px;font-size:15px;line-height:1.9;font-weight:800;color:#f9a8d4;}
 [data-pg-tutorial] [data-pg-tutwarn]{margin-top:11px;color:#fbbf24;font-weight:700;}
 [data-pg-tutorial][data-pg-theme="light"] [data-pg-tutwarn]{color:#b45309;}
+/* 卸载前的备份提醒（设置页「检查更新」块下面）：深色用亮琥珀、浅色换深琥珀，别写死一个色 */
+[data-pg-backupwarn]{font-size:12px;line-height:1.9;margin-top:6px;color:#fbbf24;}
+[data-pg-theme="light"] [data-pg-backupwarn]{color:#b45309;}
 /* 卸载前的备份提醒（设置页「检查更新」块下面）：深色用亮琥珀、浅色换深琥珀，别写死一个色 */
 [data-pg-backupwarn]{font-size:12px;line-height:1.9;margin-top:6px;color:#fbbf24;}
 [data-pg-theme="light"] [data-pg-backupwarn]{color:#b45309;}
@@ -2818,6 +2899,9 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
 [data-pg-lib-grid]{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:10px;}
 @media (max-width:640px){[data-pg-lib-grid]{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;}[data-pg-lib-card] .lb{padding:4px 5px 5px;}[data-pg-lib-card] .lt{font-size:11.5px;line-height:15px;}}
 [data-pg-lib-card]{border:2px solid rgba(56,189,248,.72);border-radius:10px;overflow:hidden;background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.05));cursor:pointer;transition:border-color .18s ease,box-shadow .18s ease;}
+/* 无评分（下载了但没打分）的作品：边框一律灰，一眼能和打过分的区分开 */
+[data-pg-lib-card][data-pg-noscore]{border-color:rgba(148,163,184,.62);}
+[data-pg-lib-card][data-pg-noscore]:hover{box-shadow:0 0 0 1px rgba(148,163,184,.22),0 12px 24px -14px rgba(2,8,23,.5);}
 /* 作品库滚动性能：卡片内的毛玻璃会逐帧重算背景模糊，是滚动卡顿的大头，全部换成不透明底色 */
 [data-pg-lib-card] [data-pg-badge],
 [data-pg-lib-card] [data-pg-variantbadge],
@@ -3017,6 +3101,41 @@ html[data-pg-lib-scrolling] [data-pg-lib-card][data-pg-rainbow]::after{display:n
 [data-pg-head] [data-pg-freshpill] [data-pg-pillbtn]{color:#fef3c7;font-weight:800;}
 [data-pg-head] [data-pg-swi]{border-color:rgba(52,211,153,.5);background:rgba(6,95,70,.44);}
 [data-pg-head] [data-pg-swi][data-on]{border-color:rgba(110,231,183,.8);background:rgba(5,150,105,.48);}
+
+/* 深色顶栏可读性（主人 2026-11-29 反馈）：整排按钮、胶囊、信号条、标签页的字与边框都提亮一档。
+   深色是默认主题；浅色那一套仍由 [data-pg-theme="light"] 覆盖，这里一律加 dark 前缀，不碰浅色。 */
+[data-pg-theme="dark"] [data-pg-signal]{color:#e8eefb;border-color:rgba(148,163,184,.55);background:rgba(148,163,184,.18);}
+[data-pg-theme="dark"] [data-pg-signal]:hover{color:#ffffff;border-color:rgba(203,213,225,.82);background:rgba(148,163,184,.28);}
+[data-pg-theme="dark"] [data-pg-signal] b{color:#f3f8ff;}
+[data-pg-theme="dark"] [data-pg-signal][data-state="bad"]{color:#fecdd3;border-color:rgba(248,113,113,.72);background:rgba(239,68,68,.2);}
+[data-pg-theme="dark"] [data-pg-signal][data-state="bad"] b{color:#ffe4e6;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-tabs]{background:rgba(52,199,89,.16);border-color:rgba(110,231,183,.55);}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-tab]{color:#a7f3d0;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-tab]:hover{color:#ecfdf5;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-btn]:not([data-hue]){color:#f6f9ff;border-color:rgba(203,213,225,.55);background:rgba(148,163,184,.2);}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-btn]:not([data-hue]):hover{color:#ffffff;border-color:rgba(226,232,240,.9);background:rgba(148,163,184,.32);}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-btn][data-hue="green"]{background:rgba(16,185,129,.32);border-color:rgba(110,231,183,.88);color:#d1fae5;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-btn][data-hue="green"]:hover{background:rgba(16,185,129,.46);border-color:rgba(167,243,208,1);color:#ffffff;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-btn][data-hue="amber"]{background:rgba(245,158,11,.3);border-color:rgba(253,224,138,.9);color:#fef3c7;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-btn][data-hue="amber"]:hover{background:rgba(245,158,11,.44);border-color:rgba(254,240,138,1);color:#ffffff;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-btn][data-hue="red"]{background:rgba(239,68,68,.3);border-color:rgba(252,165,165,.88);color:#ffe4e6;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-btn][data-hue="red"]:hover{background:rgba(239,68,68,.44);border-color:rgba(254,205,211,1);color:#ffffff;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-btn][data-hue="blue"]{background:rgba(56,189,248,.3);border-color:rgba(186,230,253,.9);color:#e0f2fe;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-btn][data-hue="blue"]:hover{background:rgba(56,189,248,.44);border-color:rgba(224,242,254,1);color:#ffffff;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-strictpill]{background:linear-gradient(180deg,rgba(96,165,250,.52),rgba(59,130,246,.34)) !important;border-color:rgba(191,219,254,.95) !important;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-strictpill] [data-pg-pillbtn]{color:#f0f7ff;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-freshpill]{background:linear-gradient(180deg,rgba(251,191,36,.52),rgba(245,158,11,.34)) !important;border-color:rgba(253,230,138,.98) !important;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-freshpill] [data-pg-pillbtn]{color:#fffbeb;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-presetwrap]{background:linear-gradient(180deg,rgba(168,85,247,.32),rgba(96,165,250,.2));border-color:rgba(196,181,253,.75);}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-presetwrap] [data-pg-pillbtn]{color:#f5f3ff;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-swi]{border-color:rgba(110,231,183,.7);background:rgba(6,95,70,.58);}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-swi][data-on]{border-color:rgba(167,243,208,.95);background:rgba(5,150,105,.62);}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-swi-l],
+[data-pg-theme="dark"] [data-pg-head] [data-pg-swi-r]{color:rgba(255,255,255,.78);}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-swi]:not([data-on]) [data-pg-swi-l]{color:#ffffff;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-swi][data-on] [data-pg-swi-r]{color:#ffffff;}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-multi]{border-color:rgba(191,219,254,.68);background:rgba(30,41,59,.62);}
+[data-pg-theme="dark"] [data-pg-head] [data-pg-multin]{color:#f8fafc;}
 
 @keyframes pg-rainbow{0%{background-position:0% 50%}100%{background-position:280% 50%}}
 @keyframes pg-stamp-sweep{0%{background-position:0% 50%;}45%{background-position:100% 50%;}100%{background-position:0% 50%;}}
@@ -3519,7 +3638,7 @@ a[data-pg-tastepill]{text-decoration:none;}
 [data-pg-theme="dark"] [data-pg-buildchip]{color:#bfe9ff;background:rgba(56,189,248,.16);border-color:rgba(56,189,248,.5);}
 /* 画廊检索（顶栏入口）：像聊天一样问用法，粘 pid 就查作品 */
 [data-pg-lookupsheet]{position:fixed;inset:0;z-index:950;display:flex;align-items:center;justify-content:center;background:rgba(6,10,18,.58);backdrop-filter:blur(3px);}
-[data-pg-lkpanel]{position:relative;width:min(96vw,1080px);height:min(92vh,900px);display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;box-shadow:0 28px 80px rgba(2,8,23,.30);}
+[data-pg-lkpanel]{position:relative;width:min(97vw,1720px);height:min(94vh,1160px);display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;box-shadow:0 28px 80px rgba(2,8,23,.30);}
 /* 右下角的拉手：拖一下改窗口大小，双击回到 16:9 */
 [data-pg-lkgrip]{position:absolute;right:3px;bottom:3px;width:18px;height:18px;z-index:4;cursor:nwse-resize;opacity:.5;border-radius:3px;color:#64748b;background:repeating-linear-gradient(135deg,currentColor 0 1px,transparent 1px 5px);}
 [data-pg-lkgrip]:hover{opacity:.9;}
@@ -3529,8 +3648,8 @@ a[data-pg-tastepill]{text-decoration:none;}
 [data-pg-lktitle]{font-size:15px;font-weight:900;letter-spacing:.4px;white-space:nowrap;}
 [data-pg-lktip]{flex:1;min-width:0;font-size:12px;line-height:1.55;opacity:.97;cursor:pointer;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 [data-pg-lktip]:hover{opacity:1;text-decoration:underline;}
-[data-pg-lktagsbar]{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:8px 16px;border-top:1px solid #e2e8f0;background:#f8fafc;font-size:12.5px;}
-[data-pg-theme="dark"] [data-pg-lktagsbar]{background:#0a1424;border-color:rgba(148,163,184,.24);}
+[data-pg-lktagsbar]{display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1 1 300px;min-width:0;font-size:12.5px;}
+[data-pg-theme="dark"] [data-pg-lktagsbar]{background:transparent;border-color:transparent;}
 [data-pg-lkchip]{font-size:12px;line-height:1;padding:5px 9px;border-radius:999px;cursor:pointer;color:#0f5132;background:#dcfce7;border:1px solid #86efac;}
 [data-pg-lkchip]:hover{background:#bbf7d0;}
 [data-pg-theme="dark"] [data-pg-lkchip]{color:#d9f99d;background:rgba(34,197,94,.18);border-color:rgba(134,239,172,.45);}
@@ -3547,7 +3666,7 @@ a[data-pg-tastepill]{text-decoration:none;}
 [data-pg-lkpanel][data-pg-lkbg-on] [data-pg-lkchat],[data-pg-lkpanel][data-pg-lkbg-on] [data-pg-lktagsbar]{background:transparent;}
 [data-pg-lkpanel][data-pg-lkbg-on] [data-pg-lkbubble="ai"]{background:rgba(255,255,255,.94);}
 [data-pg-theme="dark"] [data-pg-lkpanel][data-pg-lkbg-on] [data-pg-lkbubble="ai"]{background:rgba(17,28,47,.86);}
-[data-pg-lkcredit]{display:flex;align-items:center;gap:8px;padding:5px 16px 6px;font-size:11.5px;line-height:1.6;color:#64748b;border-top:1px dashed rgba(148,163,184,.35);}
+[data-pg-lkcredit]{display:flex;align-items:center;flex-wrap:wrap;row-gap:4px;gap:8px;padding:5px 16px 6px;font-size:11.5px;line-height:1.6;color:#64748b;border-top:1px dashed rgba(148,163,184,.35);}
 [data-pg-theme="dark"] [data-pg-lkcredit]{color:#94a3b8;}
 [data-pg-lkcredname]{flex:0 0 auto;max-width:52%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 a[data-pg-lkcredlink]{color:#2563eb;text-decoration:none;font-weight:700;border-bottom:1px dotted currentColor;cursor:pointer;}
@@ -3590,7 +3709,9 @@ a[data-pg-bgcredit]:hover{color:#2563eb;text-decoration:underline;}
 [data-pg-lkimgs]{display:flex;gap:6px;flex-wrap:wrap;}
 [data-pg-lkimgs] img{width:88px;height:88px;object-fit:cover;border-radius:10px;border:1px solid #cbd5e1;cursor:pointer;background:#000;}
 [data-pg-lkimgph]{font-size:11.5px;line-height:1.5;color:#64748b;padding:4px 2px;}
-[data-pg-lkmech]{padding:7px 16px;font-size:11.5px;line-height:1.6;color:#64748b;background:#f8fafc;border-bottom:1px solid #e2e8f0;}
+[data-pg-lkmech]{padding:7px 16px;font-size:11.5px;line-height:1.6;color:#64748b;background:#f8fafc;border-bottom:1px solid #e2e8f0;max-height:160px;overflow:hidden;transition:opacity .55s ease,max-height .55s ease,padding .55s ease;}
+/* 进面板先看一眼，5 秒后自己收起来；鼠标移上去再展开 */
+[data-pg-lkmech][data-off]{opacity:0;max-height:0;padding-top:0;padding-bottom:0;border-bottom-width:0;}
 [data-pg-theme="dark"] [data-pg-lkmech]{color:rgba(148,163,184,.9);background:#0a1424;border-color:rgba(148,163,184,.22);}
 [data-pg-lkwhere]{margin-top:4px;font-size:12px;line-height:1.6;font-weight:700;color:#0e7490;background:rgba(14,165,233,.10);border:1px solid rgba(14,165,233,.34);border-radius:7px;padding:4px 9px;display:inline-block;}
 [data-pg-theme="dark"] [data-pg-lkwhere]{color:#7dd3fc;background:rgba(56,189,248,.12);border-color:rgba(56,189,248,.34);}
@@ -3603,7 +3724,9 @@ a[data-pg-bgcredit]:hover{color:#2563eb;text-decoration:underline;}
 [data-pg-theme="dark"] [data-pg-lkworknone]{color:rgba(148,163,184,.75);}
 [data-pg-theme="dark"] [data-pg-lkimgph]{color:rgba(148,163,184,.85);}
 [data-pg-theme="dark"] [data-pg-lkimgs] img{border-color:rgba(148,163,184,.4);}
-[data-pg-lkres]{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;padding:12px 16px;border-top:1px solid #e2e8f0;background:#f1f5f9;flex:0 1 auto;max-height:44vh;overflow:auto;}
+[data-pg-lkres]{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;padding:12px 16px;border-top:1px solid #e2e8f0;background:#f1f5f9;flex:1 1 auto;min-height:0;overflow:auto;}
+/* 有结果时聊天记录让位：收成一条可滚的窄带，把高度全给作品大图与操作区 */
+[data-pg-lkpanel][data-pg-lkhasres] [data-pg-lkchat]{flex:0 1 auto;max-height:22vh;min-height:0;}
 [data-pg-lkres] img{background:transparent;padding:0;margin:0;}
 [data-pg-lookupsheet] input[data-pg-in],[data-pg-lookupsheet] select,[data-pg-lookupsheet] textarea{background:#ffffff !important;color:#0f172a !important;border-color:#cbd5e1 !important;}
 [data-pg-lookupsheet] select option{background:#ffffff;color:#0f172a;}
@@ -3613,7 +3736,7 @@ a[data-pg-bgcredit]:hover{color:#2563eb;text-decoration:underline;}
 [data-pg-lookupsheet][data-pg-theme="dark"] input[data-pg-in]::placeholder{color:#7c8aa0;}
 [data-pg-theme="dark"] [data-pg-lkres]{background:#0a1424;border-color:rgba(148,163,184,.24);}
 [data-pg-lkbig]{flex:0 0 auto;}
-[data-pg-lkbig] img{display:block;max-width:min(34vw,420px);max-height:30vh;width:auto;height:auto;object-fit:contain;border-radius:10px;background:transparent;box-shadow:0 6px 22px rgba(15,23,42,.16);}
+[data-pg-lkbig] img{display:block;max-width:min(48vw,780px);max-height:min(58vh,620px);width:auto;height:auto;object-fit:contain;border-radius:10px;background:transparent;box-shadow:0 6px 22px rgba(15,23,42,.16);}
 [data-pg-lkbig] img[data-gapfix]{display:block;vertical-align:top;}
 [data-pg-lkinfo]{flex:1 1 300px;min-width:260px;display:flex;flex-direction:column;gap:6px;}
 [data-pg-lkname]{font-size:15px;font-weight:900;line-height:1.5;}
@@ -3626,7 +3749,13 @@ a[data-pg-bgcredit]:hover{color:#2563eb;text-decoration:underline;}
 [data-pg-lkcheck]{display:flex;gap:6px;align-items:center;font-size:12.5px;color:#334155;}
 [data-pg-theme="dark"] [data-pg-lkcheck]{color:#cfd8e6;}
 [data-pg-lkstrip]{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;}
-[data-pg-lkstrip] img{width:56px;height:56px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid #cbd5e1;opacity:.82;}
+[data-pg-lkstrip] img{width:72px;height:72px;object-fit:cover;border-radius:8px;cursor:pointer;border:1px solid #cbd5e1;opacity:.82;}
+/* 缩略图/大图的下载进度覆盖层：下载中显示整数百分比，避免看着像卡死 */
+[data-pg-lkwrap]{position:relative;display:inline-flex;line-height:0;}
+[data-pg-lkwrap][data-loading]{align-items:center;justify-content:center;min-width:min(48vw,780px);min-height:min(58vh,620px);background:#0b1220;border-radius:10px;}
+[data-pg-lkstrip] [data-pg-lkwrap][data-loading]{min-width:72px;min-height:72px;border-radius:8px;}
+[data-pg-lkpct]{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:800;letter-spacing:.5px;color:#e2e8f0;background:rgba(8,14,26,.6);border-radius:10px;}
+[data-pg-lkpct][data-small]{font-size:10.5px;border-radius:8px;}
 [data-pg-lkstrip] img[data-on]{border:2px solid #06b6d4;opacity:1;}
 [data-pg-lkmsg]{padding:8px 16px;font-size:12.5px;line-height:1.7;color:#0f766e;background:#ecfeff;}
 [data-pg-theme="dark"] [data-pg-lkmsg]{color:#a5f3fc;background:rgba(8,145,178,.20);}
@@ -3712,6 +3841,9 @@ a[data-pg-bgcredit]:hover{color:#2563eb;text-decoration:underline;}
 /* 顶栏是 isolation 造出的独立层叠上下文（z-index 等价 0），下面的筛选行 z-index:13 会整块压住它，
    顶栏里的下拉菜单因此被搜索框和卡片盖住。打开下拉时把顶栏临时提到筛选行之上。 */
 [data-pg-head][data-pop="1"]{z-index:1000;}
+/* 顶栏是 isolation 造出的独立层叠上下文（z-index 等价 0），下面的筛选行 z-index:13 会整块压住它，
+   顶栏里的下拉菜单因此被搜索框和卡片盖住。打开下拉时把顶栏临时提到筛选行之上。 */
+[data-pg-head][data-pop="1"]{z-index:1000;}
 [data-pg-head][data-headbg="1"]{background-size:cover;background-position:center 42%;background-repeat:no-repeat;border-bottom-color:transparent;box-shadow:inset 0 0 54px 12px rgba(6,12,22,.46);}
 [data-pg-theme="light"] [data-pg-head][data-headbg="1"]{box-shadow:inset 0 0 54px 12px rgba(255,255,255,.55);}
 [data-pg-head][data-headbg="1"]::after{content:'';position:absolute;inset:0;z-index:0;border-radius:inherit;pointer-events:none;background:linear-gradient(118deg,rgba(6,12,22,.88),rgba(6,12,22,.58) 52%,rgba(6,12,22,.24));transition:opacity .45s ease;}
@@ -3722,6 +3854,42 @@ a[data-pg-bgcredit]:hover{color:#2563eb;text-decoration:underline;}
 /* 看横幅时始终显示顶栏按钮（设置里可开）：图仍露出来，按钮不淡出 */
 [data-pg-head][data-keep="1"][data-peek="1"]::after{opacity:.42;}
 [data-pg-head][data-keep="1"][data-peek="1"]>*{opacity:1;pointer-events:auto;}
+/* 顶栏按钮整排淡出之后，右下角留一颗小锁：点一下就锁住（＝个性化里的「看横幅时始终显示顶栏按钮」）。
+   它自己是 [data-pg-head] 的直接子元素，必须压过上面那条「> * 全透明」。 */
+[data-pg-head][data-peek="1"]>[data-pg-headlock]{position:absolute;right:10px;bottom:8px;z-index:3;opacity:.92;pointer-events:auto;display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:28px;padding:0 9px;border-radius:999px;font-size:13px;line-height:1;cursor:pointer;color:#f8fafc;background:rgba(15,23,42,.62);border:1px solid rgba(203,213,225,.55);box-shadow:0 4px 16px rgba(0,0,0,.4);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);transition:opacity .18s ease,transform .18s ease,border-color .18s ease;}
+[data-pg-head][data-peek="1"]>[data-pg-headlock]:hover{opacity:1;transform:translateY(-1px);border-color:rgba(226,232,240,.92);background:rgba(15,23,42,.82);}
+[data-pg-theme="light"] [data-pg-head][data-peek="1"]>[data-pg-headlock]{color:#0f172a;background:rgba(255,255,255,.78);border-color:rgba(100,116,139,.5);}
+[data-pg-theme="light"] [data-pg-head][data-peek="1"]>[data-pg-headlock]:hover{background:rgba(255,255,255,.94);}
+/* 设置按钮旁边那颗锁：滚轮把横幅翻出来时才出现，跟「看横幅时是否显示顶栏按钮」同一个偏好。
+   按钮row 淡出后它会跟着没（那时候靠右下角那颗浮动的 🔓 把人叫回来）。 */
+[data-pg-headlock="row"]{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:28px;padding:0 8px;border-radius:999px;font-size:13px;line-height:1;cursor:pointer;color:#f8fafc;background:rgba(15,23,42,.55);border:1px solid rgba(203,213,225,.5);transition:background .16s ease,border-color .16s ease,transform .16s ease;}
+[data-pg-headlock="row"]:hover{background:rgba(15,23,42,.8);border-color:rgba(226,232,240,.9);transform:translateY(-1px);}
+[data-pg-theme="light"] [data-pg-headlock="row"]{color:#0f172a;background:rgba(255,255,255,.72);border-color:rgba(100,116,139,.45);}
+[data-pg-theme="light"] [data-pg-headlock="row"]:hover{background:rgba(255,255,255,.92);border-color:rgba(71,85,105,.7);}
+/* 收录进度小卡：全局右下角，检索面板里再挂一份（面板是浮层，会盖住主页那颗） */
+[data-pg-jobcard]{position:fixed;right:16px;bottom:16px;z-index:9997;width:min(360px,88vw);display:flex;flex-direction:column;gap:6px;padding:11px 13px;border-radius:14px;font-size:12px;line-height:1.5;color:#e8eefb;background:rgba(17,24,39,.94);border:1px solid rgba(56,189,248,.42);box-shadow:0 16px 42px rgba(0,0,0,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:pgtoastin .18s ease-out;}
+[data-pg-jobcard][data-done="1"]{border-color:rgba(34,197,94,.6);}
+[data-pg-jobcard][data-fail="1"]{border-color:rgba(248,113,113,.62);}
+[data-pg-jobcard] [data-pg-jobhead]{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:800;}
+[data-pg-jobcard] [data-pg-jobpct]{margin-left:auto;font-size:12.5px;font-weight:800;color:#7dd3fc;font-variant-numeric:tabular-nums;}
+[data-pg-jobcard][data-done="1"] [data-pg-jobpct]{color:#86efac;}
+[data-pg-jobcard][data-fail="1"] [data-pg-jobpct]{color:#fca5a5;}
+[data-pg-jobbarc]{position:relative;height:5px;border-radius:999px;overflow:hidden;background:rgba(148,163,184,.24);}
+[data-pg-jobbarc] > i{position:absolute;left:0;top:0;bottom:0;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#22d3ee);transition:width .22s ease;}
+[data-pg-jobcard][data-done="1"] [data-pg-jobbarc] > i{background:linear-gradient(90deg,#34d399,#22c55e);}
+[data-pg-jobcard][data-fail="1"] [data-pg-jobbarc] > i{background:linear-gradient(90deg,#f87171,#ef4444);}
+[data-pg-jobrow]{display:flex;align-items:center;gap:7px;font-size:11.5px;color:rgba(226,232,240,.86);}
+[data-pg-jobdot]{width:12px;text-align:center;font-weight:800;opacity:.9;}
+[data-pg-joblabel]{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+[data-pg-jobval]{font-variant-numeric:tabular-nums;opacity:.85;}
+[data-pg-jobrow][data-state="done"]{color:rgba(134,239,172,.95);}
+[data-pg-jobrow][data-state="skip"]{color:rgba(148,163,184,.72);}
+[data-pg-jobrow][data-state="run"]{color:#e0f2fe;}
+[data-pg-jobnote]{font-size:11px;line-height:1.55;color:rgba(203,213,225,.82);}
+[data-pg-theme="light"] [data-pg-jobcard]{color:#0f172a;background:rgba(255,255,255,.96);border-color:rgba(14,165,233,.45);box-shadow:0 16px 42px rgba(15,23,42,.22);}
+[data-pg-theme="light"] [data-pg-jobcard] [data-pg-jobpct]{color:#0284c7;}
+[data-pg-theme="light"] [data-pg-jobrow]{color:rgba(51,65,85,.9);}
+[data-pg-theme="light"] [data-pg-jobnote]{color:rgba(71,85,105,.9);}
 [data-pg-tipbar]{transition:height .28s cubic-bezier(.2,.75,.2,1),min-height .28s,max-height .28s,padding .28s,background-color .28s;}
 [data-pg-tiptag],[data-pg-tiptext]{transition:opacity .28s ease;}
 [data-pg-homepreview]{display:block;width:100%;max-width:460px;height:auto;border-radius:10px;margin:6px 0 8px;border:1px solid rgba(127,127,127,.25);background:rgba(127,127,127,.08);}
@@ -4426,6 +4594,132 @@ const useLibFx = () => {
   const [v, setV] = React.useState(pgLibFx.get())
   React.useEffect(() => pgLibFx.sub(setV), [])
   return v
+}
+
+/* 手动收录的实时进度：画廊检索里点「收进来」之后，服务端边下缩略图边记进度，
+   前端隔一会儿取一次写进这个 store。小卡挂两处（主页 + 检索面板里），
+   不管人这会儿在看哪一屏，都能看见下到第几件、卡片建了没有。 */
+const pgJob = (() => {
+  let v = null
+  const subs = new Set()
+  const emit = () => { for (const f of subs) { try { f(v) } catch { /* ignore */ } } }
+  return {
+    get: () => v,
+    set(next) { v = next || null; emit() },
+    patch(p) { if (!v) return; v = { ...v, ...p }; emit() },
+    sub(f) { subs.add(f); return () => subs.delete(f) },
+  }
+})()
+const usePgJob = () => {
+  const [v, setV] = React.useState(pgJob.get())
+  React.useEffect(() => pgJob.sub(setV), [])
+  return v
+}
+/* 收录进度小卡：一条总进度 + 三步（缩略图 / 作品库 / 卡片），每步带自己的百分比 */
+const PgJobCard = () => {
+  const job = usePgJob()
+  if (!job) return null
+  const pct = Math.max(0, Math.min(100, Math.round(Number(job.pct) || 0)))
+  const steps = Array.isArray(job.steps) ? job.steps : []
+  return h('div', { 'data-pg-jobcard': '', 'data-done': job.done ? '' : undefined, 'data-fail': job.fail ? '' : undefined },
+    h('div', { 'data-pg-jobhead': '' },
+      h('b', {}, String(job.title || '正在收录')),
+      h('span', { 'data-pg-jobpct': '' }, pct + '%')),
+    h('div', { 'data-pg-jobbarc': '' }, h('i', { style: { width: pct + '%' } })),
+    steps.map((s, i) => h('div', { key: 'pjg' + i, 'data-pg-jobrow': '', 'data-state': String(s.state || 'wait') },
+      h('span', { 'data-pg-jobdot': '' }, s.state === 'done' ? '✓' : s.state === 'fail' ? '×' : (s.state === 'run' ? '…' : '·')),
+      h('span', { 'data-pg-joblabel': '' }, String(s.label || '')),
+      h('span', { 'data-pg-jobval': '' }, String(s.value || '')))),
+    job.note ? h('div', { 'data-pg-jobnote': '' }, String(job.note)) : null)
+}
+/* 手动收进来的作品：画廊检索「收进来」建的 quick 作品，或自建卡片（custom-*）里的作品。
+   排序和展示上给它们最高优先级。 */
+const pgManualWork = (w) => {
+  if (!w) return false
+  if (w.quick === true) return true
+  const r = String(w.round || '')
+  return r === 'quick' || r.indexOf('custom-') === 0
+}
+
+const pgFmtBytes = (b) => {
+  const n = Number(b) || 0
+  if (n >= 1073741824) return (n / 1073741824).toFixed(2) + ' GB'
+  if (n >= 1048576) return (n / 1048576).toFixed(1) + ' MB'
+  return Math.max(0, Math.round(n / 1024)) + ' KB'
+}
+
+/* 待删弹窗：把「回收站里的作品 + 已删卡片的残留缩略图」逐条摊开，
+   每条给 PID / 作者 / 标题 / 占用 / 直达硬盘位置；手动下载没打分的那批只在这里用红字提，不自动删。 */
+const TrashSheet = ({ rows, unscored, mb, unscoredMB, onClose, onOpenWork, onPurge, onDeleteUnscored }) => {
+  const list = Array.isArray(rows) ? rows : []
+  const uns = Array.isArray(unscored) ? unscored : []
+  const sum = list.reduce((a, x) => a + (Number(x.bytes) || 0), 0)
+  const works = list.filter((x) => String(x.kind || 'work') !== 'card')
+  const cards = list.filter((x) => String(x.kind) === 'card')
+  const unsSum = uns.reduce((a, x) => a + (Number(x.bytes) || 0), 0)
+  React.useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== 'Escape') return
+      /* 上面还压着确认框时，Esc 只收确认框，别把这一层也关掉 */
+      if (e.target && e.target.closest && e.target.closest('[data-pg-modal]')) return
+      e.stopPropagation(); onClose()
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [onClose])
+  const stat = (k, v, tone) => h('div', { 'data-pg-tstat': tone || '' },
+    h('b', {}, String(v)), h('span', {}, String(k)))
+  const row = (x, i) => h('div', { key: 'tr' + i + ':' + String(x.id || x.round || i), 'data-pg-trrow': '', 'data-kind': String(x.kind || 'work') },
+    h('span', { 'data-pg-trkind': '' }, String(x.kind) === 'card' ? '卡片残留' : '作品'),
+    h('span', { 'data-pg-trpid': '', title: 'pixiv 作品 id' }, x.id ? String(x.id) : '—'),
+    h('span', { 'data-pg-trauthor': '', title: String(x.artist || '') }, String(x.artist || '未知作者')),
+    h('span', { 'data-pg-trtitle': '', title: String(x.title || '') }, String(x.title || '未命名')),
+    h('span', { 'data-pg-trsize': '' }, pgFmtBytes(x.bytes)),
+    h('button', {
+      type: 'button', 'data-pg-trgo': '', title: '在资源管理器里打开它在硬盘上的位置',
+      onClick: () => onOpenWork(x),
+    }, '直达'))
+  return h('div', { 'data-pg-trmask': '', onClick: (e) => { if (e.target === e.currentTarget) onClose() } },
+    h('div', { 'data-pg-trsheet': '' },
+      h('div', { 'data-pg-trhead': '' },
+        h('div', { style: { flex: '1 1 auto', minWidth: 0 } },
+          h('div', { 'data-pg-trtitlebar': '' }, '待删除的文件'),
+          h('div', { 'data-pg-trsub': '' }, '回收站里的作品（缩略图 + 硬盘上还留着的原图）与已删卡片残留的缩略图。清掉只影响这些文件，评分、标签、收藏夹、入库记录都不动。')),
+        h('button', { type: 'button', 'data-pg-trclose': '', title: '关闭（Esc）', onClick: onClose }, '✕')),
+      h('div', { 'data-pg-trstats': '' },
+        stat('件待删作品', works.length),
+        stat('处卡片残留', cards.length),
+        stat('合计占用', pgFmtBytes(sum)),
+        stat('未打分的已下载', uns.length, 'warn'),
+        stat('那批占用', pgFmtBytes(unsSum), 'warn')),
+      h('div', { 'data-pg-trtable': '' },
+        h('div', { 'data-pg-trrow': '', 'data-head': '' },
+          h('span', { 'data-pg-trkind': '' }, '类型'),
+          h('span', { 'data-pg-trpid': '' }, 'PID'),
+          h('span', { 'data-pg-trauthor': '' }, '作者'),
+          h('span', { 'data-pg-trtitle': '' }, '标题'),
+          h('span', { 'data-pg-trsize': '' }, '占用'),
+          h('span', { 'data-pg-trgo': '' }, '位置')),
+        list.length ? list.map(row) : h('div', { 'data-pg-trempty': '' }, '现在没有待删除的文件')),
+      uns.length ? h('div', { 'data-pg-unscoredbox': '' },
+        h('div', { 'data-pg-unscoredhead': '' },
+          h('b', {}, '未打分的已下载作品 · ' + uns.length + ' 件 · ' + pgFmtBytes(unsSum)),
+          h('span', {}, '这批可能被绘图 / LoRA 直接从硬盘引用，不会被自动删除，也不计入上面的待删清单。'),
+          h('button', { type: 'button', 'data-pg-undelbtn': '', onClick: onDeleteUnscored }, '删除这批未打分的作品（要再确认一次）')),
+        h('div', { 'data-pg-trtable': '', 'data-sub': '' },
+          uns.slice(0, 60).map((x, i) => h('div', { key: 'us' + i + ':' + String(x.id || ''), 'data-pg-trrow': '', 'data-kind': 'unscored' },
+            h('span', { 'data-pg-trkind': '' }, '未评分'),
+            h('span', { 'data-pg-trpid': '' }, x.id ? String(x.id) : '—'),
+            h('span', { 'data-pg-trauthor': '' }, String(x.artist || '未知作者')),
+            h('span', { 'data-pg-trtitle': '', title: String(x.title || '') }, String(x.title || '未命名')),
+            h('span', { 'data-pg-trsize': '' }, pgFmtBytes(x.bytes)),
+            h('button', { type: 'button', 'data-pg-trgo': '', title: '打开它的文件夹', onClick: () => onOpenWork(x) }, '直达'))),
+          uns.length > 60 ? h('div', { 'data-pg-trempty': '' }, '…… 还有 ' + (uns.length - 60) + ' 件没列出来') : null)) : null,
+      h('div', { 'data-pg-trfoot': '' },
+        h('div', { 'data-pg-trwarn': '' }, '⚠ 这一步不能撤销。手动下载、已经下载过的作品不会被自动删除；要删它们，只能点上面那个红色按钮，还得再确认一次。'),
+        h('div', { 'data-pg-tracts': '' },
+          h('button', { type: 'button', 'data-pg-btn': '', 'data-mini': '', onClick: onClose }, '取消'),
+          h('button', { type: 'button', 'data-pg-btn': '', 'data-hue': 'red', 'data-mini': '', onClick: onPurge }, '清空待删（' + pgFmtBytes(sum) + '）')))))
 }
 
 const LibCover = ({ work }) => {
@@ -5207,8 +5501,15 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
         if (typeof say === 'function') say(`这一轮 ${doneN}/${liveItems.length} 全部评完啦 · 按 Esc 回列表后，用 Z / C 直接切上一张、下一张卡片`, 'good', 5200)
       }, [allDone, doneN, liveItems.length])
       const [scoring, setScoring] = React.useState(null) // 轮次打分设置 {enabled,mode}
+      const [lowThreshold, setLowThreshold] = React.useState(5) // 低分删除阈值，均分旁红字要显示
       const [promptNode, askPrompt, askConfirm] = usePrompt()
       const alive = React.useRef(true)
+      React.useEffect(() => {
+        api('/config').then((r) => {
+          const lt = r?.config?.lowScoreTrash || {}
+          setLowThreshold(Number(lt.threshold ?? 5))
+        }).catch(() => {})
+      }, [])
       const wasCompleteOnce = React.useRef(null)
 
       const load = React.useCallback(async () => {
@@ -5804,6 +6105,7 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
                 h('span', { 'data-pg-avgs': '', style: { margin: 0 } },
                   h(AvgBadge, { label: '原始均分', value: d.originalAvg }),
                   h(AvgBadge, { label: '当前均分', value: d.finalAvg }))),
+                h('div', { 'data-pg-lowwarn': '' }, `默认 ${lowThreshold} 分及以下的作品不会入库且会删除，仅保留评分；当前的删除阈值是 ${lowThreshold} 分`),
             h('div', { 'data-pg-divider': '' }),
             h('div', { 'data-pg-works': '' }, (() => {
               const renderWork = (it) => {
@@ -5831,6 +6133,9 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
                   it.ugoira ? h('span', { 'data-pg-ugoira': '', style: { position: 'absolute', left: '8px', top: it.ai ? (String(it.rating).toLowerCase() === 'r18' ? '52px' : '28px') : (String(it.rating).toLowerCase() === 'r18' ? '28px' : '8px') } }, '动图') : null,
                   it.isHeader ? h('span', { 'data-pg-badge': '', style: { top: '6px', right: '6px', left: 'auto', bottom: 'auto', background: 'rgba(59,130,246,.85)' } }, '头图') : null,
                   pagesBadge(pages(it), Number(it.savedPages) || (it.status === 'saved' ? pages(it) : 0)),
+                  (it.userScore === null || it.userScore === undefined || it.userScore === '')
+                    ? h('span', { 'data-pg-workscore': '', 'data-none': '', title: '这件还没打分' }, '未评分')
+                    : h('span', { 'data-pg-workscore': '', title: '当前分数' }, String(it.userScore) + ' 分'),
                   job && job.state === 'run' ? h('div', { 'data-pg-dlbar': '' }, h('i', { style: { width: pct + '%' } })) : null),
                 h('div', { className: 'wbody', onClick: (e) => { if (e.target.closest('button,select,input,a,textarea')) return; e.stopPropagation(); toggle(it.id) } },
                   h('div', { className: 'wt' }, it.title),
@@ -6542,6 +6847,8 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
       const [note, setNote] = React.useState(String(cur.note || ''))
       const [color, setColor] = React.useState(String(cur.color || ''))
       const [star, setStar] = React.useState(cur.star !== false)
+      /* 手动加入豁免：默认开 —— 手动收进来的作品不因自动收入条件变动被踢出 */
+      const [keepManual, setKeepManual] = React.useState(!(rule0 && rule0.keepManual === false))
       const [busy, setBusy] = React.useState(false)
       const alive = React.useRef(true)
       React.useEffect(() => { alive.current = true; return () => { alive.current = false } }, [])
@@ -6583,7 +6890,7 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
         try {
           const r = await api('/collection/rule', {
             name: cur.name,
-            rule: { on: !!on, min: clamp(min, 0), max: clamp(max, 10), tags: cleanTags(), mode: mode === 'any' ? 'any' : 'and' },
+            rule: { on: !!on, min: clamp(min, 0), max: clamp(max, 10), tags: cleanTags(), mode: mode === 'any' ? 'any' : 'and', keepManual: !!keepManual },
             note: String(note || ''),
             color: String(color || ''),
             star: !!star,
@@ -6647,6 +6954,13 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
               h('span', { 'data-pg-rulenote': '' }, on ? '规则生效：新评分、新入库的作品会自动进来' : '现在只是普通收藏夹，已有作品保持不动')),
             row('说明',
               h('span', { 'data-pg-rulenote': '' }, '手动加进来的一直留着；手动移出的记一笔，不会又被自动收回'))),
+
+          card('手动加入豁免',
+            row('开关',
+              h('button', { type: 'button', 'data-pg-switch': '', 'data-on': keepManual ? '' : undefined, title: keepManual ? '关掉：只留规则算出来的作品' : '打开：手动加入的永远保留', onClick: () => setKeepManual((v) => !v) }),
+              h('span', { 'data-pg-rulenote': '' }, keepManual ? '开着：不管是画廊、卡片、作品库还是别的地方手动收进来的作品，都不会因为自动收入条件变动被自动移出' : '关着：只保留符合当前评分与标签条件的作品，手动加进来的也会被清掉')),
+            row('说明',
+              h('span', { 'data-pg-rulenote': '' }, '默认开着。改评分区间或标签时，手动收的作品不会跟着掉出去'))),
 
           card('评分范围',
             row('分数',
@@ -7309,7 +7623,8 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
       const [tagQ, setTagQ] = React.useState('')
       const [name, setName] = React.useState('')
       const [q, setQ] = React.useState('')
-      const [sort, setSort] = React.useState('score-desc')
+      /* 默认按「最新收录」排：刚收进来的作品才会在最前面，不会因为 0 分沉到队尾 */
+      const [sort, setSort] = React.useState('added-desc')
       const [filter, setFilter] = React.useState('all')
       const [ugType, setUgType] = React.useState('all')
       const [scoreFilter, setScoreFilter] = React.useState('')
@@ -7426,6 +7741,13 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
         } catch (e) { say(String(e?.message ?? e), 'warn') }
       }, [])
       React.useEffect(() => { alive.current = true; load(); return () => { alive.current = false } }, [load])
+      /* 检索面板那边「收进来」或打分之后会发这个事件：作品库立刻重载一次，
+         不用等切页签 —— 这是「点了收进来但作品库看不到」的另一半原因 */
+      React.useEffect(() => {
+        const onLib = () => { load() }
+        window.addEventListener('pg:library-changed', onLib)
+        return () => window.removeEventListener('pg:library-changed', onLib)
+      }, [load])
       React.useEffect(() => {
         api('/config').then((r) => {
           if (!alive.current) return
@@ -7605,7 +7927,10 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
       }).filter((w) => {
         if (!scoreFilter) return true
         const n = Number(w.userScore)
-        if (!Number.isFinite(n)) return false
+        /* 「无评分」：下载了但一次都没打过分的那批。null 要用 ==null 判，Number(null)=0 会误判成 0 分 */
+        const unscored = n == null || w.userScore === '' || !Number.isFinite(n)
+        if (scoreFilter === 'none') return unscored
+        if (unscored) return false
         return Math.floor(Math.max(1, Math.min(10, n))) === Number(scoreFilter)
       }).sort((a, b) => {
         if (sort === 'custom') {
@@ -7616,6 +7941,11 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
         }
         if (sort === 'added-desc') return String(b.addedAt || b.savedAt || '').localeCompare(String(a.addedAt || a.savedAt || ''))
         if (sort === 'added-asc') return String(a.addedAt || a.savedAt || '').localeCompare(String(b.addedAt || b.savedAt || ''))
+        /* 手动收进来的（画廊检索「收进来」/ 自建卡片里的）优先级最高：
+           按分数、体积、命中排的时候也压在最前，不会因为 0 分沉到队尾看不见 */
+        const ma = pgManualWork(a) ? 1 : 0
+        const mb = pgManualWork(b) ? 1 : 0
+        if (ma !== mb) return mb - ma
         if (sort === 'size-desc') return (Number(b.sizeBytes) || 0) - (Number(a.sizeBytes) || 0)
         if (sort === 'size-asc') return (Number(a.sizeBytes) || 0) - (Number(b.sizeBytes) || 0)
         if (sort === 'hits-desc') return (Number(b.hitCount) || 0) - (Number(a.hitCount) || 0)
@@ -7742,6 +8072,8 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
       }
       const beginDrag = (e, w) => {
         if (e.button !== 0) return
+        /* 手动拖动换位置默认关：设置里的「作品库相关设置」打开后才接管长按 */
+        try { if (localStorage.getItem('pixiv-gallery.libdrag') !== '1') return } catch { return }
         if (e.target && e.target.closest && e.target.closest('a,button,select,input,textarea')) return
         cancelPress()
         const cardEl = e.currentTarget && e.currentTarget.closest ? e.currentTarget.closest('[data-pg-lib-card]') : null
@@ -8139,6 +8471,55 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
         }
         catch (e) { say(String(e?.message ?? e), 'warn') }
       }
+      const b64Of = (blob) => new Promise((resolve, reject) => {
+        const fr = new FileReader()
+        fr.onload = () => resolve(String(fr.result || ''))
+        fr.onerror = () => reject(fr.error)
+        fr.readAsDataURL(blob)
+      })
+      /* 复制整件作品的全部图片：原图逐页 + 一张缩略图。
+         图片型剪贴板一次只带得了第一张，其余以 data URL 放进 text/html，
+         粘到富文本编辑器里能一次拿到全部；超过 20 张就不复制，只给提示。 */
+      const copyAllFromCardMenu = async () => {
+        const cm = cardMenu
+        if (!cm) return
+        setCardMenu(null)
+        const w = cm.work
+        const title = String(w.title || w.name || '')
+        if (w.ugoira && w.id) {
+          try { await copyUgoiraGifToClipboard(w.id, '已复制《' + title + '》动图文件到剪贴板', say) }
+          catch (e) { say(String(e?.message ?? e), 'warn') }
+          return
+        }
+        const pages = Math.max(1, Number(w.pages) || (Array.isArray(w.files) && w.files.length) || 1)
+        const total = pages + 1
+        if (total > 20) {
+          await askConfirm('该作品已超出 20 张', '这一件共 ' + pages + ' 张原图，加一张缩略图就是 ' + total + ' 张，超过 20 张不复制。')
+          return
+        }
+        if (!clipboardImageOk()) { say('这个界面不支持复制图片，请用 DSH 桌面端打开', 'warn'); return }
+        say('正在把《' + title + '》的 ' + total + ' 张取回来…', 'info', 12000)
+        try {
+          const blobs = []
+          for (let p = 0; p < pages; p += 1) {
+            try { blobs.push(await blobForLibraryWork(w, p, 1600)) } catch { /* 缺页就跳过 */ }
+          }
+          try { blobs.push(await blobForLibraryWork(w, 0, 480)) } catch { /* 缩略图取不到就算了 */ }
+          if (!blobs.length) throw new Error('这件作品的图都没能取回来')
+          const urls = []
+          for (const b of blobs) urls.push(await b64Of(b))
+          const html = urls.map((u) => '<img src="' + u + '" alt="">').join('')
+          const data = {
+            'image/png': await blobToPng(blobs[0]),
+            'text/html': new Blob(['<div>' + html + '</div>'], { type: 'text/html' }),
+            'text/plain': new Blob([title + '\n共 ' + pages + ' 张原图 + 1 张缩略图，已全部放进剪贴板'], { type: 'text/plain' }),
+          }
+          await navigator.clipboard.write([new window.ClipboardItem(data)])
+          say('已复制《' + title + '》共 ' + urls.length + ' 张（聊天框粘的是第一张，富文本编辑器能拿到全部）', 'good', 6000)
+        } catch (e) {
+          say(String(e?.message ?? e), 'warn')
+        }
+      }
       const doPick = async (kind, target) => {
         if (!pick?.work) return
         try {
@@ -8506,6 +8887,7 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
               h('option', { value: 'still' }, '静图')),
             h('select', { 'data-pg-input': '', 'data-pg-scorefilter': '', value: scoreFilter, onChange: (e) => setScoreFilter(e.target.value), style: { maxWidth: '112px' }, title: '按评分筛选（按整分归档，例如 9 分含 9.0–9.9）' },
               h('option', { value: '' }, '全部评分'),
+              h('option', { value: 'none' }, '无评分'),
               [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => h('option', { key: n, value: String(n) }, `${n} 分`))),
             h('span', { 'data-pg-note': '' }, `${works.length} / ${lib?.total ?? 0} 件`),
             h('button', { 'data-pg-btn': '', 'data-on': multi ? '' : undefined, onClick: () => (multi ? exitMulti() : setMulti(true)) }, multi ? '退出多选' : '多选'),
@@ -8552,6 +8934,8 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
               style: { '--pg-glow': glowOf(w.userScore) },
               'data-picked': picked.includes(w.name) ? '' : undefined,
               'data-pg-downloaded': w.downloaded ? '' : undefined,
+              /* 没打过分的作品：边框走灰的，和打过分的蓝框区分开 */
+              'data-pg-noscore': (w.userScore == null || w.userScore === '' || !Number.isFinite(Number(w.userScore))) ? '' : undefined,
               'data-pg-partial': (w.downloaded && Array.isArray(w.files) && Number(w.pageCount || w.pages) > w.files.length) ? '' : undefined,
               'data-pg-dl': dl[String(w.id)]?.state || (w.dlState && w.dlState.state),
               'data-pg-dl-done': w.downloaded ? '' : undefined,
@@ -8699,6 +9083,7 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
           cardMenu.work.artistId ? h('button', { onClick: () => cardAction('follow') }, isFollowed(cardMenu.work.artistId) ? '取消关注这位画师' : '关注这位画师') : null,
           cardMenu.work.artistId && !isFollowed(cardMenu.work.artistId) ? h('button', { onClick: () => cardAction('follow-private') }, '私密关注这位画师') : null,
           h('button', { onClick: () => copyFromCardMenu() }, '复制当前作品到剪贴板'),
+          h('button', { onClick: () => copyAllFromCardMenu() }, '复制这件作品的全部图片'),
           h('button', { onClick: () => cardAction('copy-collection') }, '加入收藏…'),
           kind === 'collection' && name ? h('button', { 'data-leave': '', onClick: () => cardAction('leave-collection') }, '移出收藏夹「' + name + '」') : null,
           kind === 'tag' && name ? h('button', { 'data-leave': '', onClick: () => cardAction('leave-tag') }, '移出标签「' + name + '」') : null,
@@ -8837,6 +9222,12 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
       React.useEffect(() => {
         const fn = () => { try { loadRounds(); api('/library').then((r) => { try { setLibCount((r.works || []).length) } catch { /* ignore */ } }).catch(() => {}) } catch { /* ignore */ } }
         return pgAddSoftRefresh(fn)
+      }, [loadRounds])
+      /* 画廊检索里打完分 / 收进来，卡片这边也立刻重取一次（不用等手动刷新） */
+      React.useEffect(() => {
+        const onLib = () => { try { loadRounds() } catch { /* ignore */ } }
+        window.addEventListener('pg:library-changed', onLib)
+        return () => window.removeEventListener('pg:library-changed', onLib)
       }, [loadRounds])
 
       React.useEffect(() => {
@@ -9009,6 +9400,15 @@ function PillSelect({ label, value, options, onPick, title, wrapAttrs, menuWidth
       document.removeEventListener('mousedown', onDoc, true)
       document.removeEventListener('keydown', onKey, true)
     }
+  }, [open])
+  /* 顶栏自带 isolation，菜单 z-index 再高也只在这一层里比；打开时把顶栏整体提到筛选行之上 */
+  React.useEffect(() => {
+    const btnEl = btn.current
+    const headEl = btnEl && btnEl.closest ? btnEl.closest('[data-pg-head]') : null
+    if (!headEl) return undefined
+    if (open) headEl.setAttribute('data-pop', '1')
+    else headEl.removeAttribute('data-pop')
+    return () => { try { headEl.removeAttribute('data-pop') } catch (e) { /* ignore */ } }
   }, [open])
   /* 顶栏自带 isolation，菜单 z-index 再高也只在这一层里比；打开时把顶栏整体提到筛选行之上 */
   React.useEffect(() => {
@@ -9691,6 +10091,74 @@ const lkSlimMsg = (m) => {
   return keep
 }
 
+/* 带百分比的图片：自己把响应流读下来、边读边报进度，读满再交给 img。
+   检索里的缩略图是本机服务现去 pixiv 取，慢的时候没有进度就像卡死。 */
+function LkImg({ src, alt = '', small = false, ...rest }) {
+  const [pct, setPct] = React.useState(0)
+  const [got, setGot] = React.useState(0)
+  const [url, setUrl] = React.useState('')
+  React.useEffect(() => {
+    let alive = true
+    let objUrl = ''
+    let reader = null
+    setPct(0)
+    setGot(0)
+    setUrl('')
+    if (!src) return undefined
+    ;(async () => {
+      try {
+        const r = await fetch(src)
+        if (!r.ok) throw new Error('HTTP ' + r.status)
+        const total = Number(r.headers.get('content-length') || 0)
+        if (!r.body || typeof r.body.getReader !== 'function') {
+          const blob = await r.blob()
+          if (!alive) return
+          objUrl = URL.createObjectURL(blob)
+          setUrl(objUrl)
+          setPct(100)
+          return
+        }
+        reader = r.body.getReader()
+        const chunks = []
+        let got = 0
+        for (;;) {
+          const step = await reader.read()
+          if (!alive) { try { reader.cancel() } catch { /* ignore */ } return }
+          if (step.done) break
+          chunks.push(step.value)
+          got += step.value.length
+          setGot(got)
+          if (total > 0) setPct(Math.min(99, Math.round((got / total) * 100)))
+        }
+        const blob = new Blob(chunks, { type: r.headers.get('content-type') || 'image/jpeg' })
+        objUrl = URL.createObjectURL(blob)
+        if (!alive) { URL.revokeObjectURL(objUrl); return }
+        setUrl(objUrl)
+        setPct(100)
+      } catch (e) {
+        if (alive) setPct(-1)
+      }
+    })()
+    return () => {
+      alive = false
+      if (reader) { try { reader.cancel() } catch { /* ignore */ } }
+      if (objUrl) URL.revokeObjectURL(objUrl)
+    }
+  }, [src])
+  const bad = pct < 0
+  const loading = !bad && pct !== 100
+  const label = pct > 0
+    ? pct + '%'
+    : (got > 0 ? Math.max(1, Math.round(got / 1024)) + 'KB' : '…')
+  return h('span', { 'data-pg-lkwrap': '', 'data-loading': loading ? '' : undefined },
+    url ? h('img', { src: url, alt, ...rest }) : null,
+    bad
+      ? h('span', { 'data-pg-lkpct': '', 'data-small': small ? '' : undefined }, '×')
+      : loading
+        ? h('span', { 'data-pg-lkpct': '', 'data-small': small ? '' : undefined }, label)
+        : null)
+}
+
 /* 历史里那几件作品的缩略图：只认本地已有的文件，不联网、不补下 */
 function LkWorkThumb({ w }) {
   const [bad, setBad] = React.useState(false)
@@ -9822,7 +10290,14 @@ function LookupSheet({ onClose, say, theme = '' }) {
   const [input, setInput] = React.useState('')
   const [imgs, setImgs] = React.useState([])
   const [asking, setAsking] = React.useState(false)
-  const [res, setRes] = React.useState(null)
+  /* 上次查到的那一批作品也存起来：退出检索再进来，打分/收录界面还在，只有整台 DSH 重启才清 */
+  const [res, setRes] = React.useState(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem('pixiv-gallery.lookup.res') || 'null')
+      if (v && Array.isArray(v.items) && v.items.length) return { kind: String(v.kind || 'illust'), items: v.items }
+    } catch (e) { /* 坏数据就当没存过 */ }
+    return null
+  })
   const [idx, setIdx] = React.useState(0)
   const [coll, setColl] = React.useState('')
   const [card, setCard] = React.useState('')
@@ -9834,21 +10309,30 @@ function LookupSheet({ onClose, say, theme = '' }) {
   const [ttags, setTtags] = React.useState([])
   const [tagIn, setTagIn] = React.useState('')
   const [tagBusy, setTagBusy] = React.useState(false)
-  const [myScore, setMyScore] = React.useState('')
+  /* 分数按作品 id 记：切换作品时下拉要显示这件自己的分，不是上一件残留的 */
+  const [scoreOverride, setScoreOverride] = React.useState({})
   const [scoreMsg, setScoreMsg] = React.useState('')
+  /* 机制说明进面板先露 5 秒，之后自己收起来；鼠标移上去再看 */
+  const [mechOn, setMechOn] = React.useState(true)
+  const mechDue = React.useRef(false)
+  React.useEffect(() => {
+    const t = window.setTimeout(() => { mechDue.current = true; setMechOn(false) }, 5200)
+    return () => window.clearTimeout(t)
+  }, [])
   const [libName, setLibName] = React.useState({})
   const [where, setWhere] = React.useState({})
   /* 聊天框背景：每次打开随机挑一张内置图；设成指定/自定义就固定下来 */
   const [bgPick, setBgPick] = React.useState(null)
   /* 窗口尺寸：默认 16:9（宽按视口算），拖动右下角可改，localStorage 记住 */
+  /* 面板整体放大：宽度吃满视口，高度也放宽，信息区不再挤成一条缝 */
   const lkFit = () => {
-    const w = Math.min(Math.round(((typeof window !== 'undefined' ? window.innerWidth : 1400) * 0.86)), 1180)
-    const h = Math.min(Math.round(w * 9 / 16), Math.round(((typeof window !== 'undefined' ? window.innerHeight : 900) || 900) * 0.9))
-    return { w, h }
+    const vw = ((typeof window !== 'undefined' ? window.innerWidth : 1600) || 1600)
+    const vh = ((typeof window !== 'undefined' ? window.innerHeight : 900) || 900)
+    return { w: Math.min(Math.round(vw * 0.96), 1720), h: Math.min(Math.round(vh * 0.94), 1160) }
   }
   const [lkSize, setLkSize] = React.useState(() => {
     try {
-      const v = JSON.parse(localStorage.getItem('pixiv-gallery.lookupsize') || 'null')
+      const v = JSON.parse(localStorage.getItem('pixiv-gallery.lookupsize2') || 'null')
       if (v && Number(v.w) >= 560 && Number(v.h) >= 360) return { w: Number(v.w), h: Number(v.h) }
     } catch { /* 坏数据就当没存过 */ }
     return lkFit()
@@ -9869,7 +10353,7 @@ function LookupSheet({ onClose, say, theme = '' }) {
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
       setLkSize((cur) => {
-        try { localStorage.setItem('pixiv-gallery.lookupsize', JSON.stringify(cur)) } catch { /* 配额满了就算了 */ }
+        try { localStorage.setItem('pixiv-gallery.lookupsize2', JSON.stringify(cur)) } catch { /* 配额满了就算了 */ }
         return cur
       })
     }
@@ -9879,7 +10363,7 @@ function LookupSheet({ onClose, say, theme = '' }) {
   const resetSize = () => {
     const v = lkFit()
     setLkSize(v)
-    try { localStorage.setItem('pixiv-gallery.lookupsize', JSON.stringify(v)) } catch { /* ignore */ }
+    try { localStorage.setItem('pixiv-gallery.lookupsize2', JSON.stringify(v)) } catch { /* ignore */ }
   }
   const listRef = React.useRef(null)
   React.useEffect(() => {
@@ -9916,7 +10400,12 @@ function LookupSheet({ onClose, say, theme = '' }) {
       const cur = String((st && st.bootId) || '')
       if (!cur) return
       const seen = (() => { try { return localStorage.getItem('pixiv-gallery.lookup.boot') || '' } catch (e) { return '' } })()
-      if (seen && seen !== cur) { try { localStorage.removeItem('pixiv-gallery.lookup.chat') } catch (e) { /* ignore */ } setMsgs([]) }
+      if (seen && seen !== cur) {
+        try { localStorage.removeItem('pixiv-gallery.lookup.chat') } catch (e) { /* ignore */ }
+        try { localStorage.removeItem('pixiv-gallery.lookup.res') } catch (e) { /* ignore */ }
+        setMsgs([])
+        setRes(null)
+      }
       try { localStorage.setItem('pixiv-gallery.lookup.boot', cur) } catch (e) { /* ignore */ }
     }).catch(() => {})
     return () => { alive = false }
@@ -9928,7 +10417,9 @@ function LookupSheet({ onClose, say, theme = '' }) {
       const r = await api('/library')
       const list = (r && r.collections) || []
       setCols(list)
-      setColl((cur) => cur || (list[0] ? list[0].name : ''))
+      /* 默认「只进作品库」：不要替主人挑收藏夹（以前会自动选第一个，
+         结果一收就进了不想进的夹子）。已有的选择失效才清掉。 */
+      setColl((cur) => (cur && list.some((c) => c.name === cur) ? cur : ''))
     } catch (e) { /* 没有收藏夹也能只进作品库 */ }
   }, [])
 
@@ -10076,6 +10567,7 @@ function LookupSheet({ onClose, say, theme = '' }) {
           role: 'assistant',
           text: '查到 ' + items.length + ' 件：' + items.slice(0, 3).map((x) => '「' + String(x.title || '无题') + '」#' + x.id).join('、') + (items.length > 3 ? ' 等' : ''),
           wl: items.slice(0, 8).map((x) => ({ id: String(x.id), title: String(x.title || '无题') })),
+          live: true,
         }]))
       }
       setMsg(items.length ? ('查到 ' + items.length + ' 件') : '没查到，换个 pid 或网址试试')
@@ -10103,7 +10595,15 @@ function LookupSheet({ onClose, say, theme = '' }) {
       const r = nm
         ? await api('/rate-lib', { name: nm, id: String(it.id), score: Number(v) })
         : await api('/work/score', { id: String(it.id), score: Number(v) })
-      setMyScore(String(v))
+      setScoreOverride((m) => ({ ...m, [String(it.id)]: String(v) }))
+      /* 「已在作品库 · N 分」这一行也当场改掉，不然要等重新查一次才更新 */
+      setWhere((old) => {
+        const k = String(it.id)
+        const prev = old[k] || {}
+        if (!prev.library && !nm) return old
+        return { ...old, [k]: { ...prev, library: true, score: Number(v) } }
+      })
+      try { window.dispatchEvent(new Event('pg:library-changed')) } catch { /* ignore */ }
       setScoreMsg('已打 ' + Number(v) + ' 分'
         + (r && r.autoDownload ? ' · 达到自动下载分，后台开始下原图' : '')
         + (nm ? '' : '（还没收录也能打，分数会跟着走到作品库）'))
@@ -10129,16 +10629,42 @@ function LookupSheet({ onClose, say, theme = '' }) {
     const ids = pick.map((x) => String(x.id)).filter(Boolean)
     if (!ids.length) { setMsg('还没有查到的作品'); return }
     setBusy('c'); setMsg('正在收进来（先存缩略图，' + pick.length + ' 件）…')
+    /* 进度：服务端边做边记，这边轮询取回来写进全局小卡；手动收录排在最前，不等别的任务 */
+    const jobId = 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
+    const scNum = curScore === '' ? null : Number(curScore)
+    const scText = scNum === null ? '未评分' : (scNum + ' 分')
+    pgJob.set({
+      id: jobId, title: '正在收进来 · ' + pick.length + ' 件', pct: 2, note: '分数 ' + scText + '；缩略图 → 作品库 → 卡片',
+      steps: [
+        { label: '下载缩略图 0/' + pick.length, state: 'run', value: '0%' },
+        { label: '写进作品库', state: 'wait', value: '' },
+        { label: newCard ? '创建卡片' : '创建卡片（这次不建）', state: newCard ? 'wait' : 'skip', value: '' },
+      ],
+    })
+    let pollStop = false
+    const poll = async () => {
+      while (!pollStop) {
+        await new Promise((r2) => setTimeout(r2, 220))
+        if (pollStop) break
+        try {
+          const p = await api('/work/collect-progress?jobId=' + encodeURIComponent(jobId))
+          if (p && p.job) pgJob.set(p.job)
+        } catch { /* 取不到就等下一次，别打断收录 */ }
+      }
+    }
+    poll()
     try {
       const r = await api('/work/collect-quick', {
+        jobId,
         items: pick.map((x) => ({
           id: String(x.id), title: x.title, artist: x.artist, artistId: x.artistId,
           pages: x.pages, rating: x.rating, xRestrict: x.xRestrict, tags: x.tags,
         })),
         collection: coll || '',
         newCard: !!newCard,
-        cardName: card || '',
-        score: myScore === '' ? undefined : Number(myScore),
+        /* 卡片名留空就用作品名，不再落到「自己挑的」这种怪名字上 */
+        cardName: String(card || '').trim() || String((pick[0] && pick[0].title) || ''),
+        score: scNum === null ? undefined : scNum,
       })
       const bits = ['收进作品库 ' + ((r && r.saved) || 0) + ' 件（缩略图已就位，原图等达标再下）']
       if (r && r.collection) bits.push('收藏夹「' + r.collection + '」')
@@ -10148,29 +10674,71 @@ function LookupSheet({ onClose, say, theme = '' }) {
       if (say) say('已收进来 ' + ((r && r.saved) || 0) + ' 件', 'good', 4200)
       loadCols()
       loadLibMap()
+      try { window.dispatchEvent(new Event('pg:library-changed')) } catch { /* ignore */ }
     } catch (e) {
       const m = String((e && e.message) || e)
       setMsg(/404|not found/i.test(m) ? '这条要重启一次 DSH 才生效（服务端新接口还没加载）' : ('收录失败：' + m))
-    } finally { setBusy('') }
+      pgJob.set({ ...(pgJob.get() || {}), pct: 100, done: true, fail: true, note: '失败：' + m.slice(0, 80) })
+    } finally {
+      pollStop = true
+      setBusy('')
+      const cur2 = pgJob.get()
+      if (cur2 && !cur2.fail) {
+        pgJob.set({
+          ...cur2, pct: 100, done: true,
+          steps: (cur2.steps || []).map((s) => ({ ...s, state: s.state === 'skip' ? 'skip' : 'done', value: s.state === 'skip' ? '' : '100%' })),
+        })
+      }
+      const keep = jobId
+      window.setTimeout(() => { const j2 = pgJob.get(); if (!j2 || j2.id === keep) pgJob.set(null) }, 3200)
+    }
   }
 
   const cur = (res && res.items && res.items.length)
     ? (res.items[Math.min(idx, res.items.length - 1)] || res.items[0])
     : null
+  /* 当前这件作品的分数：本次会话打过的优先，其次读作品库里已有的 */
+  const curId = cur ? String(cur.id) : ''
+  const curScore = (() => {
+    if (!curId) return ''
+    if (scoreOverride[curId] !== undefined) return scoreOverride[curId]
+    const raw = (cur && cur.score !== undefined && cur.score !== null && cur.score !== '')
+      ? cur.score
+      : (where[curId] && where[curId].score)
+    const n = Number(raw)
+    return Number.isFinite(n) && n > 0 ? String(Math.round(n)) : ''
+  })()
+  React.useEffect(() => { setScoreMsg('') }, [curId])
+  React.useEffect(() => {
+    if (!res) return
+    try {
+      localStorage.setItem('pixiv-gallery.lookup.res', JSON.stringify({
+        kind: res.kind || 'illust',
+        idx,
+        items: (res.items || []).slice(0, 40),
+      }))
+    } catch (e) { /* 配额满了就算了，不影响当前使用 */ }
+  }, [res, idx])
 
   return h('div', {
     'data-pg-modal': '', 'data-pg-lookupsheet': '', 'data-pg-theme': theme || undefined,
     onClick: (e) => { if (e.target === e.currentTarget) onClose() },
   },
-  h('div', { 'data-pg-lkpanel': '', 'data-pg-lkbg-on': bgPick ? '' : undefined, style: { width: lkSize.w + 'px', height: lkSize.h + 'px' } },
+  h('div', { 'data-pg-lkpanel': '', 'data-pg-lkhasres': (res && res.items && res.items.length) ? '' : undefined, 'data-pg-lkbg-on': bgPick ? '' : undefined, style: { width: lkSize.w + 'px', height: lkSize.h + 'px' } },
     bgPick ? h('div', { 'data-pg-lkbg': '', 'aria-hidden': 'true' },
       h('img', { src: bgPick.url, alt: '', onError: () => setBgPick(null) }),
       h('div', { 'data-pg-lkbgtint': '' })) : null,
     h('div', { 'data-pg-lkhead': '' },
       h('div', { 'data-pg-lktitle': '' }, '画廊检索'),
-      h('button', { 'data-pg-btn': '', type: 'button', onClick: onClose }, '关闭')),
+      h('button', { 'data-pg-btn': '', 'data-pg-lkclose': '', type: 'button', style: { marginLeft: 'auto' }, onClick: onClose }, '关闭')),
     h('div', { 'data-pg-lkgrip': '', title: '拖动调整窗口大小 · 双击回到 16:9', onPointerDown: startResize, onDoubleClick: resetSize }),
-    h('div', { 'data-pg-lkmech': '' }, '这个聊天框的机制：历史只把文字和作品编号存在本机（贴进来的图片太大，不存）；查过的作品只有在「打过分」并且「缩略图已下载到本地」时才会显示缩略图，否则会标「缩略图未下载」。关掉面板不会清，整台 DSH 重启才清一次。'),
+    h('div', {
+      'data-pg-lkmech': '', 'data-off': mechOn ? undefined : '',
+      onMouseEnter: () => setMechOn(true),
+      onMouseLeave: () => { if (mechDue.current) setMechOn(false) },
+      onClick: () => setMechOn((v) => !v),
+      title: '点一下可以固定住/收起来',
+    }, '这个聊天框的机制：历史只把文字和作品编号存在本机（贴进来的图片太大，不存）；查到的那一批作品单独存一份，退出检索再进来还能接着打分、收录，只有整台 DSH 重启才清。历史里的缩略图要等缩略图落到本地之后（也就是下次进来）才会显示。'),
     h('div', { 'data-pg-lkchat': '', ref: listRef },
       msgs.length === 0
         ? h('div', { 'data-pg-lkhello': '' },
@@ -10181,7 +10749,9 @@ function LookupSheet({ onClose, say, theme = '' }) {
         (m.imgs || []).length
           ? h('div', { 'data-pg-lkimgs': '' }, (m.imgs || []).map((s2, j) => h('img', { key: 'mi' + j, src: s2, alt: '' })))
           : (m.imgN ? h('div', { 'data-pg-lkimgph': '' }, '（这一轮带了 ' + m.imgN + ' 张图；图片不进历史，只留文字）') : null),
-        (m.wl || []).length
+        /* 本次会话刚查到的作品不在这儿挂缩略图：那时缩略图还没落盘，
+           挂出来只会是一排「缩略图未下载」。下次进来（消息变成历史）才显示。 */
+        (m.wl || []).length && !m.live
           ? h('div', { 'data-pg-lkworks': '' }, (m.wl || []).map((w2) => h(LkWorkThumb, { key: 'lkw' + w2.id, w: w2 })))
           : null,
         h('div', { 'data-pg-lkbubble': m.bad ? 'bad' : m.role }, m.text || ''))),
@@ -10189,7 +10759,7 @@ function LookupSheet({ onClose, say, theme = '' }) {
     (res && res.items && res.items.length)
       ? h('div', { 'data-pg-lkres': '' },
         h('div', { 'data-pg-lkbig': '' },
-          h('img', { src: BASE + '/thumb-by-id?id=' + encodeURIComponent(cur.id) + '&w=1100', alt: cur.title || '', loading: 'eager' })),
+          h(LkImg, { key: 'lkb' + cur.id, src: BASE + '/thumb-by-id?id=' + encodeURIComponent(cur.id) + '&w=1100', alt: cur.title || '', loading: 'eager' })),
         h('div', { 'data-pg-lkinfo': '' },
           h('div', { 'data-pg-lkname': '' }, String(cur.title || '无题')),
           h('div', { 'data-pg-lkby': '' },
@@ -10215,8 +10785,8 @@ function LookupSheet({ onClose, say, theme = '' }) {
           h('div', { 'data-pg-lkacts': '' },
             h('span', { 'data-pg-lkmeta': '' }, '打分'),
             h('select', {
-              'data-pg-in': '', value: myScore,
-              onChange: (e) => { const v2 = e.target.value; setMyScore(v2); doScore(v2) },
+              'data-pg-in': '', value: curScore,
+              onChange: (e) => { const v2 = e.target.value; doScore(v2) },
             },
             h('option', { value: '' }, '未评'),
             [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => h('option', { key: 'lksc' + n, value: String(n) }, n + ' 分'))),
@@ -10242,37 +10812,39 @@ function LookupSheet({ onClose, say, theme = '' }) {
               onClick: () => collect('all'),
             }, '全收（' + Math.min(40, res.items.length) + ' 件）') : null),
           res.items.length > 1
-            ? h('div', { 'data-pg-lkstrip': '' }, res.items.slice(0, 24).map((x, i4) => h('img', {
+            ? h('div', { 'data-pg-lkstrip': '' }, res.items.slice(0, 24).map((x, i4) => h(LkImg, {
               key: 'lks' + x.id,
               src: BASE + '/thumb-by-id?id=' + encodeURIComponent(x.id) + '&w=180',
-              alt: x.title || '', title: x.title || '', loading: 'lazy',
+              alt: x.title || '', title: x.title || '', small: true,
               'data-on': i4 === idx ? '' : undefined,
               onClick: () => setIdx(i4),
             })))
             : null))
       : null,
     msg ? h('div', { 'data-pg-lkmsg': '' }, msg) : null,
-    h('div', { 'data-pg-lktagsbar': '' },
-      h('span', { 'data-pg-lkmeta': '' }, '目标标签'),
-      ttags.length
-        ? ttags.map((t) => h('button', {
-          key: 'lkt' + t, 'data-pg-lkchip': '', type: 'button', title: '点一下取消',
-          onClick: () => addTag(t, false),
-        }, String(t) + ' ×'))
-        : h('span', { 'data-pg-lkmeta': '' }, '（还没有目标标签，右边加一个）'),
-      h('input', {
-        'data-pg-in': '', type: 'text', value: tagIn, placeholder: '比如 白丝 / 萝莉', style: { width: '150px' },
-        onChange: (e) => setTagIn(e.target.value),
-        onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(tagIn, true) } },
-      }),
-      h('button', { 'data-pg-btn': '', type: 'button', disabled: tagBusy || !tagIn.trim(), onClick: () => addTag(tagIn, true) }, '加')),
-    bgPick
-      ? h('div', { 'data-pg-lkcredit': '' },
-        h('span', { 'data-pg-lkcredname': '' }, '背景：' + String(bgPick.name || '')),
-        bgPick.href
+    /* 背景出处与目标标签并成一行：少占一行高度，把地方让给作品 */
+    h('div', { 'data-pg-lkcredit': '' },
+      h('span', { 'data-pg-lkcredname': '' }, '背景：' + String((bgPick && bgPick.name) || '无')),
+      bgPick
+        ? (bgPick.href
           ? h('a', { 'data-pg-lkcredlink': '', href: bgPick.href, target: '_blank', rel: 'noreferrer' }, '出处 ↗')
           : h('span', { 'data-pg-lkcredlink': '', 'data-off': '' }, String(bgPick.credit || '出处未确认')))
-      : null,
+        : null,
+      h('span', { 'data-pg-lkmeta': '', style: { opacity: 0.45 } }, '｜'),
+      h('div', { 'data-pg-lktagsbar': '' },
+        h('span', { 'data-pg-lkmeta': '' }, '目标标签'),
+        ttags.length
+          ? ttags.map((t) => h('button', {
+            key: 'lkt' + t, 'data-pg-lkchip': '', type: 'button', title: '点一下取消',
+            onClick: () => addTag(t, false),
+          }, String(t) + ' ×'))
+          : h('span', { 'data-pg-lkmeta': '' }, '（还没设）'),
+        h('input', {
+          'data-pg-in': '', type: 'text', value: tagIn, placeholder: '比如 白丝 / 萝莉', style: { width: '150px' },
+          onChange: (e) => setTagIn(e.target.value),
+          onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); addTag(tagIn, true) } },
+        }),
+        h('button', { 'data-pg-btn': '', type: 'button', disabled: tagBusy || !tagIn.trim(), onClick: () => addTag(tagIn, true) }, '加'))),
     h('div', { 'data-pg-lkinput': '' },
       imgs.length
         ? h('div', { 'data-pg-lkimgs': '' }, imgs.map((s3, j) => h('img', {
@@ -10296,7 +10868,9 @@ function LookupSheet({ onClose, say, theme = '' }) {
           style: { opacity: asking || busy === 'q' ? 0.6 : 1 },
           onClick: () => go(),
         }, asking ? '想…' : busy === 'q' ? '查…' : '搜索一下'),
-        h('span', { 'data-pg-lkmeta': '' }, '粘 pid / 网址就查作品，写问题就用你此刻的模型回答 · Ctrl+V 粘图')))))
+        h('span', { 'data-pg-lkmeta': '' }, '粘 pid / 网址就查作品，写问题就用你此刻的模型回答 · Ctrl+V 粘图'))),
+    /* 收录进度：面板是浮层，主页那颗会被盖住，所以这里再挂一份 */
+    h(PgJobCard, {})))
 }
 
 function Settings2({ onClose, onSaved, say, embedded = false, updateIntent = null, openPanel = '', autoReadPrefs = false }) {
@@ -10843,6 +11417,12 @@ function Settings2({ onClose, onSaved, say, embedded = false, updateIntent = nul
         setHeadKeep(!!on)
         try { localStorage.setItem('pixiv-gallery.headkeep', on ? '1' : '0') } catch { /* ignore */ }
         try { window.dispatchEvent(new Event('pixiv-gallery-headkeep')) } catch { /* ignore */ }
+      }
+      /* 作品库长按拖动换位置：默认关，开了才接管长按（状态要跟设置面板同一个组件） */
+      const [libDragOn, setLibDragOn] = React.useState(() => { try { return localStorage.getItem('pixiv-gallery.libdrag') === '1' } catch { return false } })
+      const setLibDrag = (on) => {
+        setLibDragOn(!!on)
+        try { localStorage.setItem('pixiv-gallery.libdrag', on ? '1' : '0') } catch { /* ignore */ }
       }
       const [version, setVersion] = React.useState('0.7.39')
       const [stars, setStars] = React.useState(null)
@@ -12184,6 +12764,7 @@ const presetBox = h('div', { 'data-pg-box': 'preset' },
           secBtn('prefpreset', '个人偏好预设', '#a78bfa'),
           secBtn('entry', '本插件的入口设置', '#34d399'),
           secBtn('aftercare', '作品后续管理', '#ff9f1c'),
+          secBtn('aftercare-lib', '作品库相关设置', '#38bdf8'),
           secBtn('account', '账号读取与流量', '#a3e635'),
           secBtn('personalize', '个性化', '#e879f9'),
           secBtn('singlehand', '单手操作设置', '#fda4af'),
@@ -12427,6 +13008,13 @@ const presetBox = h('div', { 'data-pg-box': 'preset' },
             field('最多保留件数', h('input', { 'data-pg-input': '', type: 'number', min: 1, max: 500, value: trashKeep, onChange: (e) => setTrashKeep(e.target.value), style: { maxWidth: '120px' } }),
               '默认 50：超出后按删除时间丢掉最旧的记录（评分、收藏、作品库都不受影响）；左侧「回收站」可单个或批量彻底删除')),
           )),
+        secModal('aftercare-lib', '作品库相关设置', '#38bdf8',
+          h('div', { 'data-pg-box': 'group' },
+            h('div', { 'data-pg-section': '' }, '拖动'),
+            h('label', { 'data-pg-check': '' },
+              h('input', { type: 'checkbox', checked: libDragOn, onChange: (e) => setLibDrag(e.target.checked) }),
+              '开启手动拖动作品移动作品位置'),
+            h('div', { 'data-pg-note2': '' }, '默认关。关着的时候长按作品库卡片不会触发拖动换位置，避免手滑把顺序挪乱；打开后长按卡片可以拖到别的位置，松手即保存（排序会切到「自定义顺序」）。'))),
         secModal('account', '账号读取与流量', '#a3e635',
           h('div', { 'data-pg-box': 'group' },
             h('div', { 'data-pg-section2': '' }, '账号写入方式'),
@@ -12671,6 +13259,21 @@ const presetBox = h('div', { 'data-pg-box': 'preset' },
             updateMsg ? h('span', { 'data-pg-note2': '' }, updateMsg) : null),
           h('div', { 'data-pg-note2': '', style: { marginTop: '6px', lineHeight: 1.8 } },
             '提示：部分同版本的 bug（比如界面整块空白）只看版本号发现不了，点「重装最新版」会直接拉仓库当前代码覆盖，装完重启 DSH 就修好了。'),
+          h('div', { 'data-pg-backupwarn': '' },
+            '⚠ 卸载前请先备份：从插件市场卸载本插件时，个人偏好（preferences.json）、作品库与评分（gallery.json）、已下载的缩略图和原图，全都放在同一个数据文件夹里。卸载插件本身不会删它们，但手动清目录、或换机器就救不回来了 —— 想留就点下面这颗按钮，把整个文件夹复制一份带走。'),
+          h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '6px', flexWrap: 'wrap' } },
+            h('button', {
+              'data-pg-btn': '', type: 'button',
+              title: '打开插件的个人数据文件夹：偏好、作品库、缩略图、下载的原图都在里面（备份这一个文件夹就够了）',
+              onClick: async () => {
+                try {
+                  const r = await api('/open', { what: 'data' })
+                  if (!r || r.ok === false) throw new Error((r && r.error) || '打开失败')
+                  say?.('已打开数据文件夹，整个复制一份就是完整备份', 'good')
+                } catch (e) { say?.('打开失败：' + String((e && e.message) || e), 'warn') }
+              },
+            }, '打开数据文件夹'),
+            h('span', { 'data-pg-note2': '' }, '偏好 / 作品库 / 缩略图 / 原图都在里面')),
           h('div', { 'data-pg-backupwarn': '' },
             '⚠ 卸载前请先备份：从插件市场卸载本插件时，个人偏好（preferences.json）、作品库与评分（gallery.json）、已下载的缩略图和原图，全都放在同一个数据文件夹里。卸载插件本身不会删它们，但手动清目录、或换机器就救不回来了 —— 想留就点下面这颗按钮，把整个文件夹复制一份带走。'),
           h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center', marginTop: '6px', flexWrap: 'wrap' } },
@@ -13414,6 +14017,14 @@ function GalleryTab2({ onScopeChanged }) {
     window.addEventListener('pixiv-gallery-headkeep', onKeep)
     return () => window.removeEventListener('pixiv-gallery-headkeep', onKeep)
   }, [])
+  /* 顶栏小锁：直接改那个偏好（和「个性化」里的开关是同一个 localStorage 键），
+     关掉之后按钮row 会淡出，只剩浮动的 🔓 负责把人叫回来 */
+  const pgKeepHead = (next) => {
+    const v = !!next
+    setHeadKeep(v)
+    try { localStorage.setItem('pixiv-gallery.headkeep', v ? '1' : '0') } catch { /* ignore */ }
+    try { window.dispatchEvent(new Event('pixiv-gallery-headkeep')) } catch { /* ignore */ }
+  }
   /* 折叠/展开：顺手把「露图」状态收掉，免得两块状态撞在一起变成一块大白条 */
   const tipSetFold = (v) => { setTipFold(!!v); setTipPeek(false); try { localStorage.setItem('pixiv-gallery.tipfold', v ? '1' : '0') } catch { /* ignore */ } }
   React.useEffect(() => {
@@ -13648,7 +14259,12 @@ function GalleryTab2({ onScopeChanged }) {
       const [diskGB, setDiskGB] = React.useState(null)
       const [diskTodayMB, setDiskTodayMB] = React.useState(null)
       const [diskTrashMB, setDiskTrashMB] = React.useState(null)
+      /* 待删弹窗：整块统计 + 逐条作品 + 底部红字（手动下载的那批不自动删） */
+      const [trashOpen, setTrashOpen] = React.useState(false)
+      const [unscoredRows, setUnscoredRows] = React.useState([])
       const [diskTrashItems, setDiskTrashItems] = React.useState([])
+      const [unscoredCount, setUnscoredCount] = React.useState(0)
+      const [unscoredMB, setUnscoredMB] = React.useState(null)
       const [targetTags, setTargetTags] = React.useState([])
       const [targetTagMode, setTargetTagMode] = React.useState('and')
       const [tagMap, setTagMap] = React.useState({})
@@ -14678,6 +15294,36 @@ function GalleryTab2({ onScopeChanged }) {
           await loadTrash(); await loadDeleted(); void loadDisk(true)
         } catch (e) { say(String(e?.message ?? e), 'warn') }
       }
+      /* 直达被删作品所在的文件夹：作品走 /open work（按 id 找目录），卡片残留走那一轮的 thumbs */
+      const openTrashItem = async (x) => {
+        const it = x || {}
+        try {
+          if (it.kind === 'card' || !it.id) {
+            if (!it.round) { say('这条没有对应的文件夹', 'warn'); return }
+            await api('/open', { what: 'round-thumbs', round: String(it.round) })
+            return
+          }
+          await api('/open', { what: 'work', id: String(it.id), name: String(it.name || '') })
+        } catch (e) { say(String(e?.message ?? e), 'warn') }
+      }
+      const deleteUnscored = async () => {
+        const n = Number(unscoredCount) || 0
+        if (!n) { say('现在没有未打分的已下载作品'); return }
+        const sz = unscoredMB === null ? '' : '，约 ' + (unscoredMB >= 1024 ? (unscoredMB/1024).toFixed(2) + ' GB' : Math.round(unscoredMB) + ' MB')
+        const go = await askConfirm(
+          '删除未被打分的已下载作品？',
+          '会删除 ' + n + ' 件「已下载但一次都没打分」的作品' + sz + '。\n'
+          + '注意：这些作品可能被 LoRA / 绘图工具直接引用，删了就没了。打过分的作品不受影响。\n'
+          + '这一步不能撤销。'
+        )
+        if (!go) return
+        try {
+          const r = await api('/work/delete-unscored', {})
+          say('已删除 ' + (r?.deleted || 0) + ' 件未打分作品' + (r?.failed?.length ? '，' + r.failed.length + ' 件失败' : ''), 'good')
+          setUnscoredCount(0); setUnscoredMB(0)
+          void loadDisk(true); loadAll()
+        } catch (e) { say(String(e?.message ?? e), 'warn') }
+      }
       const loadRecent = React.useCallback(async (rg) => {
         try { const r = await api('/recent?range=' + enc(rg)); if (alive.current) setRecent(r) }
         catch (e) { say(String(e?.message ?? e), 'warn') }
@@ -14697,6 +15343,11 @@ function GalleryTab2({ onScopeChanged }) {
           const trb = Number(r?.trashBytes)
           if (alive.current && Number.isFinite(trb)) setDiskTrashMB(trb / 1048576)
           if (alive.current && Array.isArray(r?.trashItems)) setDiskTrashItems(r.trashItems)
+          const uc = Number(r?.unscoredCount)
+          if (alive.current && Number.isFinite(uc)) setUnscoredCount(uc)
+          const ub = Number(r?.unscoredBytes)
+          if (alive.current && Number.isFinite(ub)) setUnscoredMB(ub / 1048576)
+          if (alive.current && Array.isArray(r?.unscoredItems)) setUnscoredRows(r.unscoredItems)
         } catch { /* 老版本没有这个接口 */ }
       }, [])
       React.useEffect(() => { void loadDisk() }, [loadDisk])
@@ -15026,11 +15677,34 @@ function GalleryTab2({ onScopeChanged }) {
 
       return h('div', { 'data-pg-page': '' },
         promptNode,
+        h(PgJobCard, {}),
+        trashOpen ? h(TrashSheet, {
+          rows: Array.isArray(diskTrashItems) ? diskTrashItems : [],
+          unscored: Array.isArray(unscoredRows) ? unscoredRows : [],
+          mb: Number(diskTrashMB) || 0,
+          unscoredMB: Number(unscoredMB) || 0,
+          onClose: () => setTrashOpen(false),
+          onOpenWork: (x) => { void openTrashItem(x) },
+          onPurge: () => { void purgeAllPending() },
+          onDeleteUnscored: () => { void deleteUnscored() },
+        }) : null,
         staleVer ? h('div', { 'data-pg-stale': '' },
           h('span', {}, `界面这份还是 ${CLIENT_BUILD}，插件已经是 ${staleVer} —— 新的界面代码要整页重取才会换上。`),
           h('button', { onClick: pgReload }, String(navigator?.platform || '').includes('Mac') ? '⌘R 刷新' : '点这里刷新'),
         ) : null,
         h('div', { 'data-pg-head': '', 'data-headbg': '1', 'data-peek': tipPeek ? '1' : undefined, 'data-keep': headKeep ? '1' : undefined, style: { backgroundImage: 'url("' + BASE + '/tipbar/bg?v=' + (homeBgAt || CLIENT_BUILD) + '")' } },
+          (tipPeek && !headKeep) ? h('button', {
+            'data-pg-headlock': '', type: 'button',
+            title: '锁住顶栏按钮：看横幅的时候也别把它们藏起来（和「个性化」里那个开关是同一个）',
+            onClick: (e) => {
+              e.stopPropagation()
+              try { localStorage.setItem('pixiv-gallery.headkeep', '1') } catch { /* ignore */ }
+              try { window.dispatchEvent(new Event('pixiv-gallery-headkeep')) } catch { /* ignore */ }
+              setHeadKeep(true)
+              setTipPeek(false)
+              if (tipBarTimer.current) window.clearTimeout(tipBarTimer.current)
+            },
+          }, '🔓') : null,
           h('div', {},
             h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
               h('div', { 'data-pg-brand': '' }, 'Pixiv 知心画廊'),
@@ -15117,11 +15791,11 @@ function GalleryTab2({ onScopeChanged }) {
                   'data-pg-subitem': '',
                   'data-pg-subitem-act': '',
                   'data-pg-subitem-hot': trashBig ? '' : undefined,
-                  'data-pg-tip': trashTip + '\n\n点一下：一次确认后清空这些待删文件',
-                  onClick: () => { void purgeAllPending() },
+                  'data-pg-tip': trashTip + '\n\n点一下：打开待删清单（逐条列出 PID / 作者 / 标题 / 占用，可以直达硬盘位置），确认后一次清空。',
+                  onClick: () => { setTrashOpen(true) },
                 }, '待删 ' + trashText))
-            })()),
-          h('div', { 'data-pg-grow': '' }),
+             })()),
+           h('div', { 'data-pg-grow': '' }),
 h('div', { 'data-pg-themestack': '' },
             h('div', { 'data-pg-themecap': '', 'data-peek': themePeek ? '1' : '0', title: uiTheme === 'light' ? '当前：浅色 / 白天' : '当前：深色' },
               h('button', {
@@ -15136,6 +15810,17 @@ h('div', { 'data-pg-themestack': '' },
               }, '☾ 深色')),
             h('div', { 'data-pg-themeacts': '' },
               h('button', { 'data-pg-btn': '', 'data-hue': 'amber', onClick: () => { showThemePeek(); setSettings(true) } }, '设置'),
+              tipPeek ? h('button', {
+                'data-pg-headlock': 'row',
+                type: 'button',
+                title: headKeep
+                  ? '现在是锁着的：滚出横幅时顶栏按钮也一直显着。点一下＝看横幅时把它们藏起来（和「个性化」里那个开关是同一个）'
+                  : '现在是藏着的：看横幅时不显示顶栏按钮。点一下＝连横幅一起显出来',
+                onClick: (e) => {
+                  e.stopPropagation()
+                  pgKeepHead(!headKeep)
+                },
+              }, headKeep ? '🔒' : '🔓') : null,
               h('button', { 'data-pg-btn': '', 'data-hue': 'blue', onClick: () => { loadAll(); say('已刷新', 'good') } }, '刷新'))),
           h('div', {
             'data-pg-tipbar': '',

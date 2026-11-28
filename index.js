@@ -33,6 +33,7 @@ import {
   renameVirtualTag, renameWork, renameWorkFile, roundDetail, roundStats, roundScore, saveState, scanWorkDir,
   setWorkCustomTags, setWorkTags, summary, syncFollowedTags, syncRatedLibrary, trashList, workNamesForList, workScore, galleryDiskUsage,
   trashUsage,
+  unscoredDownloadedUsage,
   restoreTrashToCard, pruneRestoreCard,
   /** 采集限流 */ COLLECT_RULE_DEFAULTS, collectRules, dropRoundCollect, libraryIdSet, planCollectDrops, recordCollected,
   /** 全局已收集 */ collectedIdSet, seedCollectedIds, markCollected,
@@ -188,7 +189,7 @@ const MAX_BODY = 1024 * 1024
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
 const WORK_CONCURRENCY = Math.max(1, Number(process.env.PIXIV_GALLERY_WORK_CONCURRENCY) || 3)
 
-const GALLERY_VERSION = '1.7.7'
+const GALLERY_VERSION = '1.7.8'
 const GALLERY_REPO = 'https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery'
 /* 本次 DSH 启动的身份：前端拿它判断「检索对话要不要清」（换进程＝算一次新的 DSH） */
 const BOOT_ID = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
@@ -885,13 +886,31 @@ const reRenderRound = async (round) => {
    * 再用「配置里的代理 → 探测到的常见端口 → 直连」依次试 pixiv。
    * 全部失败才算连不上。
    */
+/**
+ * 磁盘上已经下载过的作品 id 集合（allwork 里的作品目录）。
+ * 这些作品可能被 LoRA / 绘图工具直接引用，低分回收只删「没下载、只剩缩略图」的。
+ */
+const downloadedIdsOnDisk = () => {
+  const set = new Set()
+  try {
+    for (const d of collectWorkDirs(allworkOf(pixiv))) {
+      const m = /(\d{3,})$/.exec(basename(d))
+      if (m) set.add(m[1])
+    }
+  } catch { /* 作品根不存在就当没有 */ }
+  return set
+}
+
 const sweepLowScoreTrash = (state) => {
   const pend = state.pendingTrash || {}
   const ids = Object.keys(pend).filter((id) => Number(pend[id]?.due || 0) <= Date.now())
   if (!ids.length) return 0
+  const downloaded = downloadedIdsOnDisk()
   let done = 0
   for (const id of ids) {
     const job = pend[id]
+    /* 已经下载到本地的作品绝不自动删：它可能正被 LoRA / 绘图工具引用 */
+    if (downloaded.has(String(id))) { delete pend[id]; continue }
     try {
       if (job?.round) removeRoundItems(pixiv, state, job.round, [id], false)
       delete pend[id]
@@ -2025,6 +2044,19 @@ const netHint = (e, what = 'Pixiv') => {
   const dlPrune = () => {
     const now = Date.now()
     for (const [k, j] of dlJobs) if (now - j.at > 10 * 60 * 1000) dlJobs.delete(k)
+  }
+
+  /* 画廊检索「收进来」的进度账本：前端带一个 jobId 过来，这边边做边写，
+     前端同时轮询 /work/collect-progress 取回去画百分比（缩略图 → 作品库 → 卡片） */
+  const collectJobs = new Map()
+  const collectJobPush = (id, patch) => {
+    const k = String(id || '')
+    if (!k) return
+    const cur = collectJobs.get(k) || { id: k, at: Date.now(), pct: 0, done: false, steps: [], note: '', title: '正在收进来' }
+    const next = { ...cur, ...patch, id: k, at: Date.now() }
+    collectJobs.set(k, next)
+    const now = Date.now()
+    for (const [kk, j] of collectJobs) if (now - j.at > 10 * 60 * 1000) collectJobs.delete(kk)
   }
 
   /* 老作品没写 ugoira 标记时，用帧缓存/判定缓存补上（只读文件，不联网） */
@@ -5944,6 +5976,19 @@ function maybeQueueQuickDownload(id, score) {
         if (target && !(st.collections || {})[target]) collectionCreate(st, target)
         const thumbDir = join(picksRootOf(pixiv), QUICK_ROUND, 'thumbs')
         mkdirSync(thumbDir, { recursive: true })
+        /* 进度账本：缩略图逐件算，之后作品库一步、卡片一步 */
+        const jobId = String(body?.jobId || '')
+        const willCard = Boolean(body?.newCard)
+        const unitTotal = items.length + 1 + (willCard ? 1 : 0)
+        let unit = 0
+        const jobSteps = () => ([
+          { label: '下载缩略图 ' + Math.min(unit, items.length) + '/' + items.length, state: unit >= items.length ? 'done' : 'run', value: Math.min(unit, items.length) + '/' + items.length },
+          { label: '写进作品库', state: unit > items.length ? 'done' : (unit === items.length ? 'run' : 'wait'), value: unit > items.length ? '完成' : '' },
+          { label: willCard ? '创建卡片' : '创建卡片（这次不建）', state: !willCard ? 'skip' : (unit > items.length + 1 ? 'done' : (unit === items.length + 1 ? 'run' : 'wait')), value: !willCard ? '' : (unit > items.length + 1 ? '完成' : '') },
+        ])
+        const pctOf = () => Math.max(2, Math.min(99, Math.round((unit / Math.max(1, unitTotal)) * 96)))
+        const scoreTxt = Number.isFinite(Number(body?.score)) ? (Number(body.score) + ' 分') : '未评分'
+        collectJobPush(jobId, { title: '正在收进来 · ' + items.length + ' 件', pct: pctOf(), done: false, note: '分数 ' + scoreTxt + '；缩略图 → 作品库' + (willCard ? ' → 卡片' : ''), steps: jobSteps() })
         const names = []
         const cardItems = []
         for (const it of items) {
@@ -5961,6 +6006,8 @@ function maybeQueueQuickDownload(id, score) {
           if (Number.isFinite(sc)) {
             st.quickWorks[it.id].score = sc
             st.library[name] = { ...(st.library[name] || {}), score: sc, updatedAt: new Date().toISOString() }
+            /* 手动收进来的优先：分数够了就立刻排原图，不等跑一轮那批 */
+            try { maybeQueueQuickDownload(it.id, sc) } catch { /* ignore */ }
           }
           st.libraryAdded = st.libraryAdded || {}
           st.libraryAdded[name] = { at: new Date().toISOString(), round: QUICK_ROUND, id: it.id, virtual: true, title: it.title }
@@ -5968,7 +6015,11 @@ function maybeQueueQuickDownload(id, score) {
           if (target) collectionAdd(st, target, [name])
           names.push(name)
           cardItems.push({ ...it, status: 'saved', cover: 'thumbs/' + it.id + '.jpg', dir: '', round: QUICK_ROUND })
+          unit += 1
+          collectJobPush(jobId, { pct: pctOf(), steps: jobSteps() })
         }
+        unit = items.length + 1
+        collectJobPush(jobId, { pct: pctOf(), steps: jobSteps() })
         let round = ''
         if (body?.newCard) {
           const now = new Date()
@@ -5980,10 +6031,12 @@ function maybeQueueQuickDownload(id, score) {
             const src = join(picksRootOf(pixiv), QUICK_ROUND, 'thumbs', it.id + '.jpg')
             try { if (existsSync(src)) copyFileSync(src, join(roundDir, 'thumbs', it.id + '.jpg')) } catch { /* ignore */ }
           }
-          const cardName = String(body?.cardName || '').trim().slice(0, 60)
+          /* 卡片名留空就用作品名（以前落到「自己挑的」这种怪名字上） */
+          const fallbackName = String((items[0] && items[0].title) || ('作品 ' + items[0].id))
+          const cardName = (String(body?.cardName || '').trim() || fallbackName).slice(0, 60)
           writeJson(join(roundDir, 'candidates.json'), {
             createdAt: new Date().toISOString(),
-            preset: cardName || '自己挑的',
+            preset: cardName,
             note: '从「画廊检索」手动收进来的（先存缩略图，原图等自动下载）',
             items: cardItems.map((x) => ({ ...x, round })),
             pushMode: false,
@@ -5992,7 +6045,19 @@ function maybeQueueQuickDownload(id, score) {
         save()
         feedback()
         try { resetLibAll() } catch { /* ignore */ }
+        unit = unitTotal
+        collectJobPush(jobId, { pct: 100, done: true, steps: jobSteps().map((s) => ({ ...s, state: s.state === 'skip' ? 'skip' : 'done', value: s.state === 'skip' ? '' : '完成' })) })
         return ok({ round, cardName: String(body?.cardName || ''), collection: target || '', saved: names.length, names })
+      },
+    },
+    /** 画廊检索「收进来」的进度：前端带 jobId 轮询，拿回去画百分比 */
+    '/work/collect-progress': {
+      methods: ['GET', 'POST'],
+      handler: (q, body) => {
+        const jobId = String((q && typeof q.get === 'function' ? q.get('jobId') : '') || (body && body.jobId) || '')
+        if (!jobId) return bad(400, '缺 jobId')
+        const job = collectJobs.get(jobId) || null
+        return ok({ job })
       },
     },
     /** 一键收：下载 → 作品库 → 收藏夹 →（可选）新建一张自定义卡片 */
@@ -6262,8 +6327,10 @@ function maybeQueueQuickDownload(id, score) {
       handler: (q) => {
         let t = { trashBytes: 0, trashCount: 0, trashItems: [] }
         try { t = trashUsage(pixiv, load()) } catch { /* 回收站读不出来就先只给磁盘数 */ }
+        let u = { unscoredCount: 0, unscoredBytes: 0, unscoredItems: [] }
+        try { u = unscoredDownloadedUsage(pixiv, load()) } catch { /* 统计读不出来就当 0 */ }
         const fresh = String(q.get('fresh') || '') === '1'
-        return ok({ ...galleryDiskUsage(pixiv, fresh ? { force: true } : undefined), ...t })
+        return ok({ ...galleryDiskUsage(pixiv, fresh ? { force: true } : undefined), ...t, ...u })
       },
     },
 
@@ -7163,6 +7230,40 @@ function maybeQueueQuickDownload(id, score) {
       },
     },
 
+    /**
+     * 批量删除「已下载但没打分」的作品 —— 用户手动点、且前端已经二次确认才调。
+     * 只删这一批；打过分的、回收站里的、被 LoRA 引用但打了分的都不碰。
+     */
+    '/work/delete-unscored': {
+      methods: ['POST'],
+      handler: () => {
+        const st = load()
+        const rows = unscoredDownloadedUsage(pixiv, st).unscoredItems || []
+        let deleted = 0
+        const failed = []
+        for (const it of rows) {
+          const name = String(it.name || '')
+          if (!name) continue
+          try {
+            const dir = join(worksRootOf(pixiv), name)
+            const r = existsSync(dir) ? deleteWork(pixiv, name) : { ok: true, virtual: true }
+            if (r.ok) {
+              delete st.library[name]
+              delete st.libraryAdded?.[name]
+              delete st.workTags?.[name]
+              for (const c of Object.values(st.collections || {})) {
+                if (Array.isArray(c.works)) c.works = c.works.filter((n) => n !== name)
+              }
+              deleted++
+            } else failed.push({ name, error: r.error || '删除失败' })
+          } catch (e) { failed.push({ name, error: String(e?.message ?? e) }) }
+        }
+        if (deleted) { save(); resetLibAll() }
+        log(`批量删除未打分作品 ${deleted} 件`)
+        return ok({ deleted, failed, total: rows.length })
+      },
+    },
+
     '/work/delete': {
       methods: ['POST'],
       handler: async (q, body) => {
@@ -7704,6 +7805,7 @@ function maybeQueueQuickDownload(id, score) {
           perArtist: body?.perArtist,
           limit: body?.limit,
           model: body?.model,
+          includeUnscored: body?.includeUnscored === true,
         })
         save()
         resetLibraryCache()
@@ -7718,6 +7820,7 @@ function maybeQueueQuickDownload(id, score) {
         const r = dropToInbox(pixiv, state, body?.works || body?.names || [], {
           minScore: body?.minScore,
           model: body?.model,
+          modelFile: body?.modelFile,
           limit: body?.limit,
         })
         return ok(r)
