@@ -1939,7 +1939,16 @@ const fetchPixivAjax = async (path) => {
   }
 
   /* 作品目录解析：先找 pixiv 的 all_works，再在画廊自己的 Download 里按目录名递归找（dirTemplate 可能多级）。 */
-  const galleryDownloadRoot = () => join(home, 'Download')
+  /* 作品目录的搜索根。以前只认 <画廊家目录>/Download，导致放在 config.downloadRoot
+     （主人这里是 F 盘）的已下载作品：作品库能列出来，但点开封面/大图/打开目录全是 404。
+     这里优先用配置里的下载根，配置为空或不存在再退回老约定。 */
+  const galleryDownloadRoot = () => {
+    try {
+      const dr = String(load()?.config?.downloadRoot || '').trim()
+      if (dr && existsSync(dr)) return dr
+    } catch { /* 读不到配置就退回默认 */ }
+    return join(home, 'Download')
+  }
   const findDirById = (id) => {
     const want = String(id || '').trim()
     if (!/^\d{4,12}$/.test(want)) return ''
