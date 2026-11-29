@@ -2278,6 +2278,10 @@ function DoneFx({ perfect, text, tone }) {
 [data-pg-page]{width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:hidden;}
 [data-pg-page][data-pg-theme="dark"]{background:#0f141c;}
 [data-pg-page][data-pg-theme="light"]{background:#ffffff;}
+/* 作品库视图解除 page 的 overflow 裁切：overflow-x:hidden 且 overflow-y:visible 时，
+   规范会把 overflow-y 算成 auto —— page 于是成了滚动容器，把吸顶工具栏的粘着参照抢走，
+   表现就是「sticky 没效果」。横向裁切本来 [data-pg-main] 就有一层，兜得住。 */
+[data-pg-page][data-pg-page-lib]{overflow:visible;}
 [data-pg-modal][data-pg-theme="dark"]{background:rgba(5,8,13,.78);}
 [data-pg-lightbox][data-pg-theme="dark"]{background:rgba(0,0,0,.88);}
 [data-pg-head]{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
@@ -2481,7 +2485,16 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
 [data-pg-pfwarn]{color:#fbbf24!important;}
 @keyframes pg-pfmove{from{width:12%}to{width:86%}}
 @media (prefers-reduced-motion: reduce){[data-pg-pfbarfill],[data-pg-runbar][data-stage="vision"] [data-pg-runfill],[data-pg-pfspin]{animation:none;}}
-[data-pg-filters]{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+/* 吸顶工具栏：累积加载后列表很长，滚到第 8 屏也能随手改筛选、打包、翻页（主人 2026-11-29 要）。
+   top 用变量：侧栏全屏和对话内嵌的滚动祖先不同，被宿主 tab 栏压住时单独调 --pg-sticky-top 即可。
+   垫高 24px 负 margin：14px 抵 [data-pg-main] 的 padding、10px 抵 [data-pg-page] 的 padding，
+   两处都盖住才不会在顶部露出半截卡片。背景走不透明色——半透明叠在亮色封面上会发灰发脏。 */
+[data-pg-filters]{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;top:var(--pg-sticky-top,0);z-index:13;background:var(--pg-filters-bg,#0f141c);padding:4px 0 8px;margin:-4px 0 0;border-bottom:1px solid rgba(127,127,127,.22);box-shadow:0 10px 18px -14px rgba(0,0,0,.75);}
+[data-pg-theme="light"] [data-pg-filters]{background:#ffffff;border-bottom-color:rgba(15,23,42,.12);box-shadow:0 10px 18px -16px rgba(15,23,42,.35);}
+/* 吸附后上方露出来的那段（宿主各层 padding 加起来的，脚本量不准），用一块同色背景盖死：
+   伪元素绝对定位往上铺 180px，不参与布局，所以不会把内容顶动，也不会在未吸附时遮住屏幕上方。
+   只有滚走以后（libAtTop=false 时打的 data-stuck）才生成。 */
+[data-pg-filters][data-stuck]::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:180px;background:inherit;pointer-events:none;}
 [data-pg-filterrows]{display:flex;flex-direction:column;gap:7px;padding:2px 0 1px;}
 [data-pg-filterrow]{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
 [data-pg-filterlabel]{font-size:10.5px;line-height:1;font-weight:800;letter-spacing:.08em;color:var(--pg-fg3);min-width:30px;}
@@ -2896,6 +2909,13 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
 [data-pg-side]::-webkit-scrollbar{width:0;height:0;}
 
 [data-pg-lib-main]{display:flex;flex-direction:column;gap:10px;min-width:0;}
+/* 窄屏（手机）不吸顶：flex-wrap 后这排会堆成好几行，吸在顶上等于吃掉半屏，
+   那种情况退回原来的随内容滚，靠右下角「↑」回顶就够了 */
+@media (max-width:640px){[data-pg-filters]{position:static;background:transparent;backdrop-filter:none;padding:0;margin:0;border-bottom:0;box-shadow:none;}}
+/* 回顶兜底：吸顶失效（宿主 overflow 作怪）时至少还有它。fixed 定位，跟谁在滚无关 */
+[data-pg-backtop]{position:fixed;right:16px;bottom:16px;z-index:96;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;line-height:1;cursor:pointer;border:1px solid rgba(56,189,248,.55);background:rgba(15,23,42,.86);color:#e0f2fe;box-shadow:0 8px 22px -10px rgba(2,8,23,.8);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+[data-pg-backtop]:hover,[data-pg-backtop]:focus-visible{border-color:rgba(125,211,252,.92);background:rgba(14,116,144,.62);color:#f0f9ff;outline:none;}
+[data-pg-theme="light"] [data-pg-backtop]{background:rgba(255,255,255,.9);color:#0f172a;border-color:rgba(2,132,199,.5);}
 [data-pg-lib-grid]{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:10px;}
 @media (max-width:640px){[data-pg-lib-grid]{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;}[data-pg-lib-card] .lb{padding:4px 5px 5px;}[data-pg-lib-card] .lt{font-size:11.5px;line-height:15px;}}
 [data-pg-lib-card]{border:2px solid rgba(56,189,248,.72);border-radius:10px;overflow:hidden;background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.05));cursor:pointer;transition:border-color .18s ease,box-shadow .18s ease;}
@@ -2919,6 +2939,8 @@ html[data-pg-lib-scrolling] [data-pg-lib-card]:hover{box-shadow:none !important;
 [data-pg-lib-card] .lc img{width:100%;height:100%;object-fit:cover;display:block;}
 [data-pg-lib-card] .lb{padding:6px 8px 8px;display:flex;flex-direction:column;gap:2px;max-height:420px;overflow:hidden;transition:max-height .28s cubic-bezier(.4,0,.2,1),opacity .2s ease,padding .28s ease;}
 [data-pg-lib-grid][data-pg-pure] [data-pg-lib-card] .lb{max-height:0;opacity:0;padding-top:0;padding-bottom:0;pointer-events:none;}
+/* 纯图模式切换后要把卡片 scrollIntoView 回原位，留出吸顶工具栏的高度，否则会被压在条下面 */
+[data-pg-lib-card]{scroll-margin-top:64px;}
 [data-pg-variantbadge]{position:absolute;left:6px;bottom:6px;top:auto;right:auto;z-index:3;padding:2px 6px;border-radius:999px;background:rgba(15,23,42,.72);color:#fde68a;font-size:10px;font-weight:800;letter-spacing:.02em;backdrop-filter:blur(3px);pointer-events:none;}
 [data-pg-lib-card] .lt{font-size:14px;line-height:19px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-weight:800;}
 [data-pg-lib-card] .ln{font-size:10.5px;color:var(--dsw-alias-label-tertiary,#8b919a);}
@@ -3033,7 +3055,8 @@ html[data-pg-lib-scrolling] [data-pg-lib-card]:hover{box-shadow:none !important;
 [data-pg-libpager]{display:inline-flex;align-items:center;gap:5px;position:relative;z-index:14;}
 /* 浮层（body 上那颗）：炫彩字只给标了 rainbow 的提示用 */
 [data-pg-tipbox] [data-pg-tiprainbow]{display:inline-block;font-weight:800;letter-spacing:.2px;color:transparent;background:linear-gradient(90deg,#ff8ac2,#ffd166,#6ee7ff,#a78bfa,#ff8ac2);background-size:280% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;animation:pg-rainbow 6s linear infinite;}
-[data-pg-filters]{position:relative;z-index:13;}
+/* [data-pg-filters] 的定位交给布局区（sticky 吸顶），这里别再写 position 覆盖它 */
+[data-pg-filters]{z-index:13;}
 /* 已下载：蓝边 + 轻微外发光；神作的金边规则排在后面，优先显示金边 */
 [data-pg-lib-card][data-pg-downloaded]{border-color:rgba(30,64,175,.92);box-shadow:0 0 0 1px rgba(30,64,175,.3),0 8px 20px rgba(8,30,73,.3);}
 [data-pg-lib-card][data-pg-partial]{border-color:rgba(245,158,11,.66)!important;box-shadow:0 0 0 1px rgba(245,158,11,.24),0 6px 18px rgba(120,53,15,.24)!important;}
@@ -4758,6 +4781,8 @@ const LibCover = ({ work }) => {
   }, [allowed, liveUrl])
   return h('img', {
     ref, src: live || still, loading: 'lazy', decoding: 'async', draggable: false, alt: '',
+    /* 真身地址单独存一份：累积加载时，离视口很远的卡片会被摘掉 src 释放位图，回来时按这个恢复 */
+    'data-pg-cover-src': live || still,
     'data-pg-ugoira-live': live ? '' : undefined,
     onError: () => { if (live) setLive('') },
   })
@@ -6553,7 +6578,6 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
             h('div', { className: 'lb' },
               h('div', { 'data-pg-ltrow': '', className: 'lt' }, h('span', { 'data-pg-lttitle': '' }, w.title || w.name),
                 isMasterpiece(w.userScore) ? h('span', { 'data-pg-stamp': '', title: '神作！' }, '神作！') : null,
-                scoreBand(w.userScore) === 9 ? h('span', { 'data-pg-good': '', title: '佳作' }, '佳作！') : null,
                 scoreBand(w.userScore) === 9 ? h('span', { 'data-pg-good': '', title: '佳作' }, '佳作！') : null),
               h('div', { className: 'ln' }, `${w.artist || '未知'} · ${w.pages} 页`),
               h('div', { 'data-pg-cardrow': '' },
@@ -7617,6 +7641,52 @@ const pgPageBounds = (kind) => {
 }
 function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
   const libFx = useLibFx()
+  /* 本组件自己的网格根。侧栏 / 对话主区 / 会话视图可能同时挂着好几个实例，
+     所以下面的 IntersectionObserver 一律收在这个 root 里找，不用全局 querySelector，
+     否则几个实例会互相观察对方的卡片和哨兵。 */
+  const gridRef = React.useRef(null)
+  /* 顶部标记还在视口里 = 没滚远，不用露回顶钮 */
+  const [libAtTop, setLibAtTop] = React.useState(true)
+  /* 纯图模式切换会让卡片变矮/变高、整块重排，视野里那张会跑掉。
+     切换前记下「视口里最靠上的那张卡」，重排完成后把它滚回原位 —— 进、出都走这一套。 */
+  /* 纯图切换时页容量会变，目标卡可能被挤出已加载范围；用 ref 记当前进度，供「补页」判断 */
+  const libPageRef = React.useRef(1)
+  const libPagesRef = React.useRef(1)
+  const capturePureAnchor = () => {
+    const grid = gridRef.current
+    if (!grid) return ''
+    const vh = window.innerHeight || 0
+    const cards = grid.querySelectorAll('[data-pg-lib-card]')
+    for (let i = 0; i < cards.length; i += 1) {
+      const r = cards[i].getBoundingClientRect()
+      if (r.bottom > 8 && r.top < vh) return cards[i].getAttribute('data-pg-name') || ''
+    }
+    return ''
+  }
+  const restorePureAnchor = (name) => {
+    if (!name) return
+    let sel = ''
+    try { sel = window.CSS && window.CSS.escape ? window.CSS.escape(name) : name } catch { sel = name }
+    const find = () => {
+      const grid = gridRef.current
+      if (!grid) return null
+      try { return grid.querySelector('[data-pg-lib-card][data-pg-name="' + sel + '"]') } catch { return null }
+    }
+    /* 退出纯图时页容量会缩回去，目标卡可能被挤出已加载范围。
+       找不到就一页一页补（最多 12 次，通常 1–2 次就命中），补到了再滚回原位。 */
+    const step = (tries) => {
+      const el = find()
+      if (el) {
+        try { el.scrollIntoView({ block: 'start', behavior: 'auto' }) } catch { /* ignore */ }
+        return
+      }
+      if (tries <= 0) return
+      if (libPageRef.current >= libPagesRef.current) return
+      setLibPage((old) => old + 1)
+      window.requestAnimationFrame(() => window.requestAnimationFrame(() => step(tries - 1)))
+    }
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => step(12)))
+  }
   const normTagKey = (t) => String(t || '').toLowerCase().replace(/[\s_\-（）()]/g, '')
       const [lib, setLib] = React.useState(null)
       const [kind, setKind] = React.useState('all')
@@ -7811,6 +7881,45 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
         cards.forEach((c) => io.observe(c))
         return () => { try { io.disconnect() } catch { /* ignore */ } }
       }, [lib, libPage, pure])
+      /* B：顶部标记离开视口就露出「↑ 回顶」圆钮。用观察器而不是 scroll 事件，
+         同样是为了不受「滚动条长在哪个容器上」影响（侧栏全屏 / 对话内嵌都成立）。 */
+      React.useEffect(() => {
+        const grid = gridRef.current
+        if (!grid || typeof IntersectionObserver === 'undefined') return undefined
+        const mark = grid.querySelector('[data-pg-lib-topmark]')
+          || (grid.parentElement ? grid.parentElement.querySelector('[data-pg-lib-topmark]') : null)
+        if (!mark) { setLibAtTop(true); return undefined }
+        const io = new IntersectionObserver((list) => {
+          for (const en of list) setLibAtTop(Boolean(en.isIntersecting))
+        }, { root: null, rootMargin: '0px', threshold: 0 })
+        io.observe(mark)
+        return () => { try { io.disconnect() } catch { /* ignore */ } }
+      }, [lib, libPage, pure, kind, name, q, filter, sort, scoreFilter])
+      /* 层 2：离视口很远的卡片把封面 src 摘掉，回到近旁再挂回去。
+         content-visibility:auto 只省渲染和布局，**不卸载已解码的位图**；
+         360px 封面解码后约 0.7MB，累积到上千件就是几百 MB。这里把位图数量钉在视口附近。 */
+      React.useEffect(() => {
+        const grid = gridRef.current
+        if (!grid || typeof IntersectionObserver === 'undefined') return undefined
+        const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+        const cards = grid.querySelectorAll('[data-pg-lib-card]')
+        if (!cards.length) return undefined
+        const io = new IntersectionObserver((list) => {
+          for (const en of list) {
+            const img = en.target.querySelector('img[data-pg-cover-src]')
+            if (!img) continue
+            const real = img.getAttribute('data-pg-cover-src') || ''
+            if (!real) continue
+            if (en.isIntersecting) {
+              if (img.getAttribute('src') !== real) img.setAttribute('src', real)
+            } else if (img.getAttribute('src') !== BLANK) {
+              img.setAttribute('src', BLANK)
+            }
+          }
+        }, { root: null, rootMargin: '300% 0px', threshold: 0 })
+        cards.forEach((c) => io.observe(c))
+        return () => { try { io.disconnect() } catch { /* ignore */ } }
+      }, [lib, libPage, pure, kind, name, q, filter, sort, scoreFilter])
       /* LibraryView2 F5：作品库页也能软刷新 */
       React.useEffect(() => pgAddSoftRefresh(() => load()), [load])
       // 下载进度：每 1.5 秒拉一次任务表；卡片底部画进度条，顶部消息栏报「正在下载《…》 N%」
@@ -7954,32 +8063,53 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
       })
       const libPages = Math.max(1, Math.ceil(works.length / pageSize))
       const libPg = Math.min(libPage, libPages)
-      const pageWorks = works.slice((libPg - 1) * pageSize, libPg * pageSize)
+      libPageRef.current = libPage
+      libPagesRef.current = libPages
+      /* 累积加载：第 N 页 = 前 N 页全部都在。往下接的时候不替换、不回顶部，
+         已经看过的卡片不会被抽走（主人 2026-11-29 定的 C 方案）。 */
+      const pageWorks = works.slice(0, libPg * pageSize)
       /* 顶栏那组翻页按钮不碰滚动位置；底部翻页一律直接回到最上方 */
       const goLibPage = (n) => { setLibPage(n) }
       const goLibPageTop = (n) => { setLibPage(n); window.setTimeout(pgScrollMainToTop, 40) }
-      /* 读到底自动接下一页：滚到这一页真正的底部、再往下带一下，就翻到下一页并回到顶上。
-         只在这一页本身超出屏幕时触发（否则页容量刚好铺满，会连翻）；拖拽与浮层打开时不抢。 */
+      /* 往下 = 追加（位置不动）；往回 = 截断（回顶部，否则会眼看着列表突然缩短） */
+      const goLibAppend = () => { setLibPage((old) => Math.min(libPages, Math.max(1, old) + 1)) }
+      const goLibPageFromPager = (n) => {
+        const next = Math.max(1, Math.min(libPages, Number(n) || 1))
+        if (next < libPg) { setLibPage(next); window.setTimeout(pgScrollMainToTop, 40); return }
+        setLibPage(next)
+      }
+      /* 读到底自动接下一段：用「哨兵进没进视口」判断，不再用 scroll 事件。
+         原来监听 document.querySelector('[data-pg-main]') 的 scroll —— 只对第一个匹配元素生效，
+         而且非全屏（对话内嵌）时滚动条其实长在外层容器上，事件根本不来，
+         这就是「侧栏能自动翻、对话里不自动翻」的根因。IO 的 root 用视口，跟谁在滚无关，
+         两个入口行为一致；而且是追加，不会把主人还没看完的那排挤掉。 */
+      const appendLockRef = React.useRef(0)
       React.useEffect(() => {
-        const sc = document.querySelector('[data-pg-main]')
-        if (!sc) return undefined
-        let lock = 0
-        const onScroll = () => {
-          if (Date.now() < lock) return
-          const room = sc.scrollHeight - sc.clientHeight
-          if (room < 120) return
-          if (sc.scrollTop < room - 36) return
-          if (libPg >= libPages) return
-          if (document.querySelector('[data-pg-modal]')) return
-          lock = Date.now() + 900
-          goLibPageTop(libPg + 1)
-        }
-        sc.addEventListener('scroll', onScroll, { passive: true })
-        return () => sc.removeEventListener('scroll', onScroll)
-      }, [libPg, libPages])
+        if (libPg >= libPages) return undefined
+        const grid = gridRef.current
+        if (!grid || typeof IntersectionObserver === 'undefined') return undefined
+        const sent = grid.querySelector('[data-pg-lib-sentinel]')
+          || (grid.parentElement ? grid.parentElement.querySelector('[data-pg-lib-sentinel]') : null)
+        if (!sent) return undefined
+        const io = new IntersectionObserver((list) => {
+          for (const en of list) {
+            if (!en.isIntersecting) continue
+            if (Date.now() < appendLockRef.current) return
+            if (document.querySelector('[data-pg-modal]')) return
+            appendLockRef.current = Date.now() + 800
+            setLibPage((old) => Math.min(libPages, Math.max(1, old) + 1))
+            return
+          }
+        }, { root: null, rootMargin: '360px 0px', threshold: 0 })
+        io.observe(sent)
+        return () => { try { io.disconnect() } catch { /* ignore */ } }
+      }, [libPg, libPages, pageWorks.length])
       /* 自适应页容量：网格/窗口尺寸一变就重算，不足一页也按一页算 */
       React.useEffect(() => {
         const calc = () => {
+          /* 累积模式下第一屏之后不再重算容量：越滚 pageWorks 越长，
+             pgAutoFitCount 会被「已加载多少」带偏，每滚一下就变一次页容量 */
+          if (libPage > 1) return
           const b = pgPageBounds('library')
           let n = pgAutoFitCount('[data-pg-lib-grid]', '[data-pg-lib-card]', 10, 58, 2, b[0], b[1])
           if (pure) n = Math.max(n, Math.ceil((pureBaseRef.current || n) * 1.25))
@@ -8860,7 +8990,7 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
           })()),
           h('div', { 'data-pg-note': '', style: { padding: '8px' } }, '虚拟分类，不会在磁盘建文件夹。'))),
         h('div', { 'data-pg-lib-main': '' },
-          h('div', { 'data-pg-filters': '' },
+          h('div', { 'data-pg-filters': '', 'data-stuck': libAtTop ? undefined : '' },
             h('input', { 'data-pg-input': '', placeholder: '搜标题 / 画师 / 标签 / pid…', value: q, onChange: (e) => setQ(e.target.value), style: { flex: '1', minWidth: '180px' } }),
             h('select', { 'data-pg-input': '', value: sort, onChange: (e) => setSort(e.target.value), style: { maxWidth: '170px' } },
               h('option', { value: 'custom' }, '自定义（拖动排序）'),
@@ -8889,22 +9019,34 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
               h('option', { value: '' }, '全部评分'),
               h('option', { value: 'none' }, '无评分'),
               [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => h('option', { key: n, value: String(n) }, `${n} 分`))),
-            h('span', { 'data-pg-note': '' }, `${works.length} / ${lib?.total ?? 0} 件`),
+            h('span', { 'data-pg-note': '', 'data-pg-libcount': '', title: '已显示 / 当前筛选结果件数；括号里是筛选前的全库总数' },
+              '已显示 ' + pageWorks.length + ' / ' + works.length + ' 件'
+              + (Number(lib?.total) > works.length ? '（全库 ' + lib.total + '）' : '')),
+            libPg < libPages
+              ? h('button', {
+                'data-pg-btn': '', 'data-pg-libmore': '', title: '再加载一页（滚到底也会自动加载）',
+                onClick: () => goLibAppend(),
+              }, '加载更多')
+              : h('span', { 'data-pg-note': '', 'data-pg-libend': '', title: '已经全部加载完了' }, '到底了'),
             h('button', { 'data-pg-btn': '', 'data-on': multi ? '' : undefined, onClick: () => (multi ? exitMulti() : setMulti(true)) }, multi ? '退出多选' : '多选'),
             h('div', { 'data-pg-libpager': '' },
-              h('button', { 'data-pg-btn': '', 'data-pg-libprev': '', disabled: libPg <= 1, title: '上一页', onClick: () => goLibPage(Math.max(1, libPg - 1)) }, '‹ 上一页'),
               h('button', { 'data-pg-btn': '', 'data-pg-copyfiles': '', 'data-pg-copytop': '', 'data-pg-tip': '把本页前半部分作品一次粘进 QQ——春灯笼', 'data-pg-tip-rainbow': '', disabled: pageFileBusy || !works.length, onClick: () => copyPageFiles(0, halfCount) },
                 pageFileBusy ? '准备文件…' : '复制前一半'),
               h('button', { 'data-pg-btn': '', 'data-pg-copyfiles': '', 'data-pg-tip': '一键打包本页 ' + wcount + ' 件成 .7z（文件名：' + pageTitle + '）\n自带密码「春」防止失效；压缩包是临时的，1 小时后自动删除\n建议先选「纯图模式」，一页 30 张能一次打完', 'data-pg-tip-rainbow': '', disabled: pagePackBusy || !works.length, onClick: packPage },
                 pagePackBusy ? '打包中…' : '打包本页 7z'),
               h('button', { 'data-pg-btn': '', 'data-pg-copyfiles': '', 'data-pg-tip': '把本页后半部分作品一次粘进 QQ——春灯笼', 'data-pg-tip-rainbow': '', disabled: pageFileBusy || wcount <= halfCount, onClick: () => copyPageFiles(halfCount, Math.max(1, wcount - halfCount)) },
-                pageFileBusy ? '准备文件…' : '复制后一半'),
-              h('button', { 'data-pg-btn': '', 'data-pg-libnext': '', disabled: libPg >= libPages, title: '下一页', onClick: () => goLibPage(Math.min(libPages, libPg + 1)) }, '下一页 ›')),
+                pageFileBusy ? '准备文件…' : '复制后一半')),
             h('button', { 'data-pg-btn': '', onClick: openDownloadRoot }, '打开文件保存目录'),
             h('button', {
               'data-pg-btn': '', 'data-on': pure ? '' : undefined, 'data-pg-purebtn': '',
               'data-pg-tip': '纯图模式会把作品的信息栏隐藏显示。当前共显示 ' + wcount + ' 张作品，应用纯图模式后会显示 ' + pureProjected + ' 张作品。',
-              onClick: () => { if (!pure) pureBaseRef.current = pageSize; setPure(!pure) }
+              onClick: () => {
+                /* 先记锚点，再切；切完两帧后把那张卡滚回原位（吸顶条高度已由 scroll-margin-top 留出） */
+                const anchor = capturePureAnchor()
+                if (!pure) pureBaseRef.current = pageSize
+                setPure(!pure)
+                restorePureAnchor(anchor)
+              }
             }, pure ? '退出纯图' : '纯图模式'),
             h('button', { 'data-pg-btn': '', 'data-pg-repairbtn': '', disabled: repairBusy, title: '检查并补全缩略图、动图封面、缺页与重复；不改评分，不删原图', onClick: repairLibrary }, repairBusy ? '正在整理…' : '🧹 自动检查整理'),
             repairMsg ? h('span', { 'data-pg-repairmsg': '', style: { fontSize: '11px', opacity: .8 } }, repairMsg) : null,
@@ -8923,7 +9065,10 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
                 h('option', { value: 'rar' }, 'rar'))),
             h('button', { 'data-pg-btn': '', 'data-danger': '', disabled: !picked.length || batchBusy === 'delete', onClick: batchDelete }, '删除')) : null,
           lib === null ? Empty({ text: '读取作品库…' })
-            : works.length ? h('div', { 'data-pg-lib-grid': '', 'data-pg-pure': pure ? '' : undefined }, gridItems.map((w) => w.__ph
+            : works.length ? h('div', { 'data-pg-lib-grid': '', 'data-pg-pure': pure ? '' : undefined, ref: gridRef },
+              /* 顶部标记：它的可见性决定要不要露「↑ 回顶」（见上面的观察器） */
+              h('div', { key: '__libtopmark', 'data-pg-lib-topmark': '', style: { gridColumn: '1 / -1', height: '1px' } }),
+              gridItems.map((w) => w.__ph
               ? h('div', { key: '__ph', 'data-pg-dragph': '', style: { height: placeholderH + 'px' } })
               : h('article', {
               key: w.key || (w.id ? 'id:' + w.id : w.name), 'data-pg-lib-card': '', tabIndex: 0, role: 'button',
@@ -9010,7 +9155,20 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
               w.downloaded ? h('button', { 'data-pg-folder': '', 'data-corner': '', tabIndex: -1, title: '打开本地文件', onClick: (e) => { e.stopPropagation(); openWorkDir(w) } }, FolderIcon()) : null,
               null))))
             : Empty({ text: kind === 'all' ? '作品库还没有已评分的作品。' : '这个清单下还没有作品。' }),
-          works.length > pageSize ? h(Pager, { page: libPg, pages: libPages, onChange: goLibPageTop, total: works.length, pageSize }) : null),
+          /* 累积加载的哨兵：进视口就追加下一页（见上面的 IO effect）。
+             必须挂在列表最末尾，且靠 gridRef 限定在本实例内找，避免多入口互相触发。 */
+          h('div', { key: '__libsentinel', 'data-pg-lib-sentinel': '', style: { height: '1px' } }),
+          libPg >= libPages && works.length > pageSize
+            ? h('div', {
+              key: '__libend', 'data-pg-lib-end': '',
+              style: { textAlign: 'center', padding: '16px 0 6px', fontSize: '12px', opacity: .7 },
+            }, '已经到底了 · 共 ' + works.length + ' 件')
+            : null,
+          works.length > pageSize ? h(Pager, { page: libPg, pages: libPages, onChange: goLibPageFromPager, total: works.length, pageSize }) : null),
+        !libAtTop ? h('button', {
+          key: '__libbacktop', 'data-pg-backtop': '', type: 'button', title: '回到顶部（改完筛选常用）',
+          onClick: () => { pgScrollMainToTop() },
+        }, '↑') : null,
         dropFx ? h('div', { 'data-pg-dropfx': '' }, dropFx.text) : null,
         sel ? h(WorkDetail2, { work: sel, allTags: (lib?.followedTags || lib?.favoriteTags || []), autoTags: (lib?.autoFavoriteTags || []), manualTags: (lib?.manualFavoriteTags || []), group: (kind === 'collection' || kind === 'tag') && name ? { kind, name } : null, onClose: () => setSel(null), onChanged: load, say, onLocate: locateWork, key: 'wd:' + sel.name,
           onStep: (dir) => {
@@ -15675,7 +15833,7 @@ function GalleryTab2({ onScopeChanged }) {
       })()
 
 
-      return h('div', { 'data-pg-page': '' },
+      return h('div', { 'data-pg-page': '', 'data-pg-page-lib': view === 'library' ? '' : undefined },
         promptNode,
         h(PgJobCard, {}),
         trashOpen ? h(TrashSheet, {
