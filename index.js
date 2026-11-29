@@ -8160,9 +8160,15 @@ process.exit(0);
           `"${exe}" "${purger}" "${cookieDb}" >nul 2>&1`,
           'set "ELECTRON_RUN_AS_NODE="',
           `del "${purger}" >nul 2>&1`,
-          `start "" "${exe}"`,
-          'ping -n 4 127.0.0.1 >nul',
-          `tasklist /FI "IMAGENAME eq ${exeName}" | find /I "${exeName}" >nul || explorer.exe "${exe}"`,
+          /* 2026-11-29：改用 explorer 拉起新实例。旧写法 `start "" "<exe>"` 会让新 DSH 继续挂在
+             这个 cmd 的控制台 / job 对象里——主人一关那个黑窗口，Windows 发 CTRL_CLOSE_EVENT，
+             DSH 就跟着被杀了。explorer 拉起的进程父进程是 explorer，彻底脱离这个控制台，
+             关窗碰不到它。 */
+          `explorer.exe "${exe}"`,
+          'ping -n 5 127.0.0.1 >nul',
+          /* explorer 万一没拉起来（极少数情况下会被安全软件拦），再退一步用 start 兜底；
+             这条仍会继承控制台，只作最后手段。 */
+          `tasklist /FI "IMAGENAME eq ${exeName}" | find /I "${exeName}" >nul || start "" "${exe}"`,
           `schtasks /Delete /F /TN "${taskName}" >nul 2>&1`,
           'del "%~f0"',
         ].join('\r\n'), 'utf8')

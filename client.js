@@ -17679,6 +17679,32 @@ h('div', { 'data-pg-themestack': '' },
         }
         const pgSideMenuItems = () => [
           { hint: 'Pixiv 知心画廊' },
+          {
+            label: '重启 DSH',
+            /* 改完别的插件想立刻见效时用这个，不必打开画廊。
+               走服务端的 /restart-dsh（先派发辅助脚本，约 2 秒后才 taskkill），
+               所以请求发出去的瞬间界面还是活的——先打提示，免得看着像没反应。 */
+            run: () => {
+              pgToast('正在重启 DSH，界面会自动重开…', 6000)
+              void (async () => {
+                for (const p of ['/api/pixiv-gallery/restart-dsh', '/pixiv-gallery/api/restart-dsh']) {
+                  try {
+                    const r = await fetch(p, {
+                      method: 'POST', credentials: 'same-origin',
+                      headers: { 'content-type': 'application/json' }, body: '{}',
+                    })
+                    if (r.status === 404) continue
+                    if (!r.ok) {
+                      const j = await r.json().catch(() => null)
+                      pgToast('重启失败：' + String((j && j.error) || ('HTTP ' + r.status)), 9000)
+                    }
+                    return
+                  } catch { /* 换下一个前缀 */ }
+                }
+                pgToast('重启请求没发出去：两个接口前缀都不可用', 9000)
+              })()
+            },
+          },
           { label: '收起侧栏（放出来去设置界面）', run: () => { void pgHideSidebar() } },
         ]
         const SidebarIcon = () => h('button', {
