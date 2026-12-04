@@ -2489,13 +2489,18 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
 /* 吸顶工具栏：累积加载后列表很长，滚到第 8 屏也能随手改筛选、打包、翻页（主人 2026-11-29 要）。
    top 用变量：侧栏全屏和对话内嵌的滚动祖先不同，被宿主 tab 栏压住时单独调 --pg-sticky-top 即可。
    垫高 24px 负 margin：14px 抵 [data-pg-main] 的 padding、10px 抵 [data-pg-page] 的 padding，
-   两处都盖住才不会在顶部露出半截卡片。背景走不透明色——半透明叠在亮色封面上会发灰发脏。 */
-[data-pg-filters]{display:flex;align-items:center;gap:8px;flex-wrap:wrap;position:sticky;top:var(--pg-sticky-top,0);z-index:13;background:var(--pg-filters-bg,#0f141c);padding:4px 0 8px;margin:-4px 0 0;border-bottom:1px solid rgba(127,127,127,.22);box-shadow:0 10px 18px -14px rgba(0,0,0,.75);}
-[data-pg-theme="light"] [data-pg-filters]{background:#ffffff;border-bottom-color:rgba(15,23,42,.12);box-shadow:0 10px 18px -16px rgba(15,23,42,.35);}
-/* 吸附后上方露出来的那段（宿主各层 padding 加起来的，脚本量不准），用一块同色背景盖死：
+   两处都盖住才不会在顶部露出半截卡片。2026-12-04 主人要求去掉底色：改成透明 + 背景模糊（backdrop-filter），不再铺不透明色块；
+   模糊只把底下滑过的封面化开，避免文字直穿工具栏，观感上仍是「没有底色的一条」。 */
+[data-pg-filters]{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0;position:sticky;top:var(--pg-sticky-top,0);z-index:13;background:transparent;padding:4px 0 8px;margin:-4px 0 0;border-bottom:1px solid rgba(127,127,127,.22);box-shadow:0 10px 18px -14px rgba(0,0,0,.75);-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);}
+/* 单行分组（2026-12-04 方案 A）：只有搜索框伸缩（inline flex 覆盖），其余控件按内容宽度，永不换行 */
+[data-pg-filters]>*{flex:0 0 auto;}
+[data-pg-filters] [data-pg-libcount]{font-size:11px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--pg-fg3,#94a3b8);}
+[data-pg-filters] [data-pg-morebtn]{min-width:34px;letter-spacing:.06em;font-weight:700;}
+[data-pg-theme="light"] [data-pg-filters]{background:transparent;border-bottom-color:rgba(15,23,42,.12);box-shadow:0 10px 18px -16px rgba(15,23,42,.35);}
+/* 吸附后上方露出来的那段（宿主各层 padding 加起来的，脚本量不准），以前用一块同色背景盖死，底色改透明后这块也透明，只留同样的模糊，免得上面那截露出没化开的卡片：
    伪元素绝对定位往上铺 180px，不参与布局，所以不会把内容顶动，也不会在未吸附时遮住屏幕上方。
    只有滚走以后（libAtTop=false 时打的 data-stuck）才生成。 */
-[data-pg-filters][data-stuck]::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:180px;background:inherit;pointer-events:none;}
+[data-pg-filters][data-stuck]::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:180px;background:transparent;pointer-events:none;-webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);}
 /* 作品库筛选栏统一控件样式：搜索框 / 三只下拉 / 「评分」按钮 用同一套高度、圆角、底色、字号，
    下拉的原生箭头换成和「▾」同形的细箭头（2026-12-04 主人要求：一行里样式必须一致） */
 [data-pg-lib-main] [data-pg-filters] [data-pg-input],
@@ -2506,7 +2511,7 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
 [data-pg-lib-main] [data-pg-filters] select[data-pg-input]:focus-visible{outline:2px solid rgba(96,165,250,.5);outline-offset:1px;}
 /* 评分多选浮层：筛选栏是 sticky，浮层用 fixed 才不会被祖先的 overflow 裁掉 */
 [data-pg-scorebackdrop]{position:fixed;inset:0;z-index:188;background:transparent;}
-[data-pg-scorepop]{position:fixed;z-index:189;width:292px;padding:10px 11px 9px;border-radius:13px;display:flex;flex-direction:column;gap:9px;background:var(--dsw-alias-bg-layer-1,#171a20);border:1px solid rgba(127,127,127,.34);box-shadow:0 18px 46px rgba(0,0,0,.55);}
+[data-pg-scorepop]{position:fixed;z-index:189;width:324px;max-height:calc(100vh - 16px);overflow:auto;padding:10px 11px 9px;border-radius:13px;display:flex;flex-direction:column;gap:9px;background:var(--dsw-alias-bg-layer-1,#171a20);border:1px solid rgba(127,127,127,.34);box-shadow:0 18px 46px rgba(0,0,0,.55);}
 [data-pg-scorepophead]{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;}
 [data-pg-scorepophead] b{font-size:12.5px;letter-spacing:.02em;}
 [data-pg-scorepophead] span{font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums;}
@@ -2527,6 +2532,24 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
 [data-pg-filterrow]{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
 [data-pg-filterlabel]{font-size:10.5px;line-height:1;font-weight:800;letter-spacing:.08em;color:var(--pg-fg3);min-width:30px;}
 [data-pg-filterhint]{font-size:10.5px;color:#64748b;margin-left:2px;}
+/* 筛选浮层里的三组单选：分级 / 状态 / 类型 */
+[data-pg-filterpick]{height:26px;padding:0 9px;border-radius:7px;border:1px solid rgba(127,127,127,.34);background:rgba(127,127,127,.10);color:inherit;font:inherit;font-size:11.5px;cursor:pointer;white-space:nowrap;}
+[data-pg-filterpick]:hover{border-color:rgba(56,189,248,.7);background:rgba(56,189,248,.14);}
+[data-pg-filterpick][data-on]{border-color:#2563eb;background:rgba(59,130,246,.24);color:#dbeafe;}
+[data-pg-theme="light"] [data-pg-filterpick]{background:#f1f5f9;border-color:rgba(15,23,42,.12);color:#0f172a;}
+[data-pg-theme="light"] [data-pg-filterpick][data-on]{border-color:#2563eb;background:rgba(59,130,246,.14);color:#1d4ed8;}
+[data-pg-filterreset]{border:0;background:transparent;color:#60a5fa;font:inherit;font-size:11px;cursor:pointer;padding:0;}
+[data-pg-filterreset]:hover{text-decoration:underline;}
+[data-pg-theme="light"] [data-pg-filterreset]{color:#2563eb;}
+/* 「···」溢出菜单：低频页级操作收在这里 */
+[data-pg-morebackdrop]{position:fixed;inset:0;z-index:186;background:transparent;}
+[data-pg-morepop]{position:fixed;z-index:187;width:210px;padding:5px;border-radius:11px;display:flex;flex-direction:column;background:var(--dsw-alias-bg-layer-1,#171a20);border:1px solid rgba(127,127,127,.34);box-shadow:0 18px 46px rgba(0,0,0,.55);}
+[data-pg-moreitem]{display:flex;align-items:center;width:100%;height:30px;padding:0 9px;border:0;border-radius:7px;background:transparent;color:inherit;font:inherit;font-size:12px;text-align:left;cursor:pointer;}
+[data-pg-moreitem]:hover{background:rgba(59,130,246,.18);}
+[data-pg-moreitem][data-off]{color:#64748b;cursor:default;font-size:11.5px;}
+[data-pg-moreitem]:disabled{opacity:.5;cursor:default;background:transparent;}
+[data-pg-moresep]{height:1px;margin:4px 6px;background:rgba(127,127,127,.24);}
+[data-pg-theme="light"] [data-pg-morepop]{background:#ffffff;border-color:rgba(15,23,42,.14);box-shadow:0 18px 40px rgba(15,23,42,.18);}
 [data-pg-grid]{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:12px;}
 @media (max-width:560px){[data-pg-grid]{grid-template-columns:repeat(auto-fill,minmax(142px,1fr));gap:8px;}}
 [data-pg-card]{position:relative;overflow:hidden;border-radius:12px;border:1px solid var(--dsw-alias-bg-layer-3,rgba(127,127,127,.20));background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.06));cursor:pointer;transition:border-color .12s,transform .12s;}
@@ -2953,7 +2976,7 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
 [data-pg-lib-main]{display:flex;flex-direction:column;gap:10px;min-width:0;}
 /* 窄屏（手机）不吸顶：flex-wrap 后这排会堆成好几行，吸在顶上等于吃掉半屏，
    那种情况退回原来的随内容滚，靠右下角「↑」回顶就够了 */
-@media (max-width:640px){[data-pg-filters]{position:static;background:transparent;backdrop-filter:none;padding:0;margin:0;border-bottom:0;box-shadow:none;}}
+@media (max-width:640px){[data-pg-filters]{position:static;background:transparent;backdrop-filter:none;padding:0;margin:0;border-bottom:0;box-shadow:none;flex-wrap:wrap;}[data-pg-filters]>*{flex:0 1 auto;}}
 /* 回顶兜底：吸顶失效（宿主 overflow 作怪）时至少还有它。fixed 定位，跟谁在滚无关 */
 [data-pg-backtop]{position:fixed;right:16px;bottom:16px;z-index:96;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:800;line-height:1;cursor:pointer;border:1px solid rgba(56,189,248,.55);background:rgba(15,23,42,.86);color:#e0f2fe;box-shadow:0 8px 22px -10px rgba(2,8,23,.8);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
 [data-pg-backtop]:hover,[data-pg-backtop]:focus-visible{border-color:rgba(125,211,252,.92);background:rgba(14,116,144,.62);color:#f0f9ff;outline:none;}
@@ -3078,6 +3101,12 @@ html[data-pg-lib-scrolling] [data-pg-lib-card]:hover{box-shadow:none !important;
 [data-pg-detailpager] [data-pg-btn][data-on]{color:#e0f2fe;border-color:rgba(125,211,252,.8);background:rgba(14,116,144,.55);}
 [data-pg-detailkeys]{margin-top:4px;font-size:10.5px;line-height:15px;color:var(--pg-fg2);letter-spacing:.01em;}
 [data-pg-count]{position:absolute;right:6px;bottom:6px;z-index:3;min-width:19px;height:19px;padding:0 5px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;font-size:10.5px;font-weight:800;line-height:1;color:#e5e7eb;background:rgba(15,18,26,.74);border:1px solid rgba(255,255,255,.24);}
+/* 「收进来」的作品只有缩略图：左下角标出来，点一下直接下原图 */
+[data-pg-quickbadge]{position:absolute;left:6px;bottom:6px;z-index:3;height:20px;padding:0 7px;border-radius:7px;display:inline-flex;align-items:center;font:inherit;font-size:10.5px;line-height:1;letter-spacing:.02em;color:#fbbf24;background:rgba(24,18,6,.74);border:1px solid rgba(251,191,36,.5);backdrop-filter:blur(4px);cursor:pointer;}
+[data-pg-quickbadge]:hover{color:#fde68a;background:rgba(251,191,36,.22);border-color:#fbbf24;}
+[data-pg-quickbadge]:disabled{opacity:.7;cursor:default;}
+[data-pg-theme="light"] [data-pg-quickbadge]{color:#b45309;background:rgba(255,251,235,.92);border-color:rgba(180,83,9,.35);}
+[data-pg-theme="light"] [data-pg-quickbadge]:hover{color:#92400e;background:#fef3c7;border-color:#b45309;}
 [data-pg-dlbtn]{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border-radius:7px;border:1px solid rgba(127,127,127,.32);background:rgba(127,127,127,.12);color:inherit;cursor:pointer;}
 [data-pg-dlbtn]:hover{background:rgba(96,165,250,.22);border-color:rgba(96,165,250,.6);color:#bfdbfe;}
 [data-pg-dlpct]{font-size:10.5px;font-weight:800;color:#60a5fa;padding:0 3px;}
@@ -7778,18 +7807,29 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
       const toggleScore = (v) => setScoreSel((prev) => (prev.indexOf(v) >= 0 ? prev.filter((x) => x !== v) : prev.concat([v])))
       const scoreParts = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].filter((n) => scoreSelSet.has(n)).map(String)
       if (scoreSelSet.has('none')) scoreParts.push('无')
-      const scoreLabel = '评分'
-        + (scoreParts.length ? ' ' + (scoreParts.length <= 3 ? scoreParts.join('·') : scoreParts.slice(0, 2).join('·') + ` +${scoreParts.length - 2}`) : '')
-        + ' ▾'
+      /* 工具栏单行分组（2026-12-04 方案 A）：排序只显示短标签，完整含义挂 title；
+         分级 / 状态 / 类型 / 评分合并进「筛选」浮层，按钮带角标。 */
+      const SORT_LABEL = { custom: '手动', 'score-desc': '评分↓', 'score-asc': '评分↑', 'added-desc': '加入↓', 'added-asc': '加入↑', 'size-desc': '大小↓', 'size-asc': '大小↑', 'hits-desc': '命中' }
+      const SORT_TITLE = { custom: '自定义（按住卡片信息栏拖动排序）', 'score-desc': '评分从高到低', 'score-asc': '评分从低到高', 'added-desc': '最近加入 → 最晚加入', 'added-asc': '最晚加入 → 最近加入', 'size-desc': '文件最大 → 最小', 'size-asc': '文件最小 → 最大', 'hits-desc': '命中喜好标签最多' }
+      const FILTER_TEXT = { all: '全部', allage: '全年龄', r18: 'R18', r18g: 'R18G', ai: 'AI 生成', downloaded: '已下载', virtual: '未下载', hits: '命中≥3' }
+      const UG_TEXT = { all: '全部', ugoira: '动图', still: '静图' }
+      /* 角标按「维度」计数：评分算一项，不按勾了几档算 */
+      const filterCount = (filter !== 'all' ? 1 : 0) + (ugType !== 'all' ? 1 : 0) + (scoreSel.length ? 1 : 0)
+      const [morePop, setMorePop] = React.useState(null)
       /* 没选任何档位时「评分从低到高」没有意义；选了就能用（含只选「无评分」） */
       React.useEffect(() => { if (!scoreSelKey && sort === 'score-asc') setSort('score-desc') }, [scoreSelKey, sort])
       /* 浮层开着时 Esc 关闭，capture 阶段拦一下，避免同时把详情页关掉 */
       React.useEffect(() => {
-        if (!scorePop) return undefined
-        const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setScorePop(null) } }
+        if (!scorePop && !morePop) return undefined
+        const onKey = (e) => {
+          if (e.key !== 'Escape') return
+          e.stopPropagation()
+          if (scorePop) setScorePop(null)
+          if (morePop) setMorePop(null)
+        }
         window.addEventListener('keydown', onKey, true)
         return () => window.removeEventListener('keydown', onKey, true)
-      }, [scorePop])
+      }, [scorePop, morePop])
       const [libPage, setLibPage] = React.useState(1)
   // 纯图模式：只留封面，一页 30 张（主人 2026-11-20 要）
   const [pure, setPure] = React.useState(() => { try { return localStorage.getItem('pixiv-gallery.pure') === '1' } catch { return false } })
@@ -7800,9 +7840,15 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
         setRepairBusy(true); setRepairMsg('正在整理：补缩略图、动图封面，检查缺页和重复…')
         try {
           const r = await api('/library/repair', {})
-          setRepairMsg('整理完成：补缩略图 ' + (r.fixedThumb || 0) + ' 张，补动图封面 ' + (r.fixedCover || 0) + ' 张；缺页 ' + (r.missingPages || 0) + ' 页，未下载原图 ' + (r.missingOriginal || 0) + ' 件')
+          const done = '整理完成：补缩略图 ' + (r.fixedThumb || 0) + ' 张，补动图封面 ' + (r.fixedCover || 0) + ' 张；缺页 ' + (r.missingPages || 0) + ' 页，未下载原图 ' + (r.missingOriginal || 0) + ' 件'
+          setRepairMsg(done)
+          try { say(done, 'good') } catch (_) {}
           await load()
-        } catch (e) { setRepairMsg('整理失败：' + String(e?.message ?? e)) }
+        } catch (e) {
+          const bad = '整理失败：' + String(e?.message ?? e)
+          setRepairMsg(bad)
+          try { say(bad, 'warn') } catch (_) {}
+        }
         finally { setRepairBusy(false) }
       }
   const pureBaseRef = React.useRef(0)
@@ -9128,61 +9174,40 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
           h('div', { 'data-pg-note': '', style: { padding: '8px' } }, '虚拟分类，不会在磁盘建文件夹。'))),
         h('div', { 'data-pg-lib-main': '' },
           h('div', { 'data-pg-filters': '', 'data-stuck': libAtTop ? undefined : '' },
-            h('input', { 'data-pg-input': '', placeholder: '搜标题 / 画师 / 标签 / pid…', value: q, onChange: (e) => setQ(e.target.value), style: { flex: '1', minWidth: '180px' } }),
-            h('select', { 'data-pg-input': '', value: sort, onChange: (e) => setSort(e.target.value), style: { maxWidth: '170px' } },
-              h('option', { value: 'custom' }, '自定义（拖动排序）'),
-              h('option', { value: 'score-desc' }, '评分从高到低'),
-              h('option', { value: 'score-asc', disabled: !scoreSelKey, title: !scoreSelKey ? '「全部评分」下不可用；先勾评分档位（如 8 分、9 分）再用它排序' : undefined }, scoreSelKey ? '评分从低到高' : '评分从低到高（先选评分）'),
-              h('option', { value: 'added-desc' }, '最近加入 → 最晚加入'),
-              h('option', { value: 'added-asc' }, '最晚加入 → 最近加入'),
-              h('option', { value: 'size-desc' }, '文件最大 → 最小'),
-              h('option', { value: 'size-asc' }, '文件最小 → 最大'),
-              h('option', { value: 'hits-desc' }, '命中喜好最多')),
-            h('select', { 'data-pg-input': '', value: filter, onChange: (e) => setFilter(e.target.value), style: { maxWidth: '130px' } },
-              h('option', { value: 'all' }, '全部'),
-              h('option', { value: 'allage' }, '全年龄'),
-              h('option', { value: 'r18' }, 'R18'),
-              h('option', { value: 'r18g' }, 'R18G'),
-              h('option', { value: 'ai' }, 'AI生成'),
-
-              h('option', { value: 'downloaded' }, '已下载'),
-              h('option', { value: 'virtual' }, '未下载'),
-              h('option', { value: 'hits' }, '命中≥3')),
-            h('select', { 'data-pg-input': '', 'data-pg-ugtype': '', value: ugType, onChange: (e) => { setUgType(e.target.value); setLibPage(1) }, title: '按作品类型筛选', style: { maxWidth: '118px' } },
-              h('option', { value: 'all' }, '动图类型'),
-              h('option', { value: 'ugoira' }, '动图'),
-              h('option', { value: 'still' }, '静图')),
+            /* 搜索：全行唯一弹性元素，窗口变窄先压它 */
+            h('input', { 'data-pg-input': '', 'data-pg-search': '', placeholder: '搜标题 / 画师 / 标签 / pid…', value: q, onChange: (e) => setQ(e.target.value), style: { flex: '1 1 160px', minWidth: '0' } }),
+            /* 筛选：分级 / 状态 / 类型 / 评分 合成一个浮层，按钮上带角标 */
             h('button', {
-              'data-pg-btn': '', 'data-pg-scorefilter': '', 'data-on': scoreSelKey ? '' : undefined,
+              'data-pg-btn': '', 'data-pg-scorefilter': '', 'data-pg-filterbtn': '', 'data-on': filterCount ? '' : undefined,
               'data-pg-scoreopen': scorePop ? '' : undefined,
-              title: '按评分筛选：可多选，勾多项 = 任一命中；按整分归档（9 分含 9.0–9.9）',
+              title: '筛选：分级 / 状态 / 类型 / 评分。评分可多选，勾多项 = 任一命中',
               onClick: (e) => {
                 if (scorePop) { setScorePop(null); return }
+                setMorePop(null)
                 const r = e.currentTarget.getBoundingClientRect()
                 setScorePop({
-                  x: Math.max(8, Math.min(r.left, Math.max(8, window.innerWidth - 304))),
-                  y: Math.max(8, Math.min(r.bottom + 6, Math.max(8, window.innerHeight - 336))),
+                  x: Math.max(8, Math.min(r.left, Math.max(8, window.innerWidth - 340))),
+                  y: Math.max(8, Math.min(r.bottom + 6, Math.max(8, window.innerHeight - 404))),
                 })
               },
-            }, scoreLabel),
-            h('span', { 'data-pg-note': '', 'data-pg-libcount': '', title: '已显示 / 当前筛选结果件数；括号里是筛选前的全库总数' },
-              '已显示 ' + pageWorks.length + ' / ' + works.length + ' 件'
-              + (Number(lib?.total) > works.length ? '（全库 ' + lib.total + '）' : '')),
-            libPg < libPages
-              ? h('button', {
-                'data-pg-btn': '', 'data-pg-libmore': '', title: '再加载一页（滚到底也会自动加载）',
-                onClick: () => goLibAppend(),
-              }, '加载更多')
-              : h('span', { 'data-pg-note': '', 'data-pg-libend': '', title: '已经全部加载完了' }, '到底了'),
-            h('button', { 'data-pg-btn': '', 'data-on': multi ? '' : undefined, onClick: () => (multi ? exitMulti() : setMulti(true)) }, multi ? '退出多选' : '多选'),
+            }, '筛选' + (filterCount ? ' · ' + filterCount : '') + ' ▾'),
+            /* 排序：只显示短标签，完整含义在 title 里 */
+            h('select', { 'data-pg-input': '', 'data-pg-sortsel': '', value: sort, title: '排序：' + (SORT_TITLE[sort] || ''), onChange: (e) => setSort(e.target.value), style: { flex: '0 0 auto', width: '88px' } },
+              h('option', { value: 'custom', title: SORT_TITLE.custom }, SORT_LABEL.custom),
+              h('option', { value: 'score-desc', title: SORT_TITLE['score-desc'] }, SORT_LABEL['score-desc']),
+              h('option', { value: 'score-asc', disabled: !scoreSelKey, title: !scoreSelKey ? '「全部评分」下不可用；先勾评分档位（如 8 分、9 分）再用它排序' : SORT_TITLE['score-asc'] }, SORT_LABEL['score-asc']),
+              h('option', { value: 'added-desc', title: SORT_TITLE['added-desc'] }, SORT_LABEL['added-desc']),
+              h('option', { value: 'added-asc', title: SORT_TITLE['added-asc'] }, SORT_LABEL['added-asc']),
+              h('option', { value: 'size-desc', title: SORT_TITLE['size-desc'] }, SORT_LABEL['size-desc']),
+              h('option', { value: 'size-asc', title: SORT_TITLE['size-asc'] }, SORT_LABEL['size-asc']),
+              h('option', { value: 'hits-desc', title: SORT_TITLE['hits-desc'] }, SORT_LABEL['hits-desc'])),
+            /* 结果计数压成 24/240，全库总数退到 title */
+            h('span', { 'data-pg-note': '', 'data-pg-libcount': '', title: '已显示 ' + pageWorks.length + ' / ' + works.length + ' 件（当前筛选结果）' + (Number(lib?.total) > works.length ? '；筛选前全库 ' + lib.total + ' 件' : '') },
+              pageWorks.length + '/' + works.length),
             h('div', { 'data-pg-libpager': '' },
-              h('button', { 'data-pg-btn': '', 'data-pg-copyfiles': '', 'data-pg-copytop': '', 'data-pg-tip': '把本页前半部分作品一次粘进 QQ——春灯笼', 'data-pg-tip-rainbow': '', disabled: pageFileBusy || !works.length, onClick: () => copyPageFiles(0, halfCount) },
-                pageFileBusy ? '准备文件…' : '复制前一半'),
               h('button', { 'data-pg-btn': '', 'data-pg-copyfiles': '', 'data-pg-tip': '一键打包本页 ' + wcount + ' 件成 .7z（文件名：' + pageTitle + '）\n自带密码「春」防止失效；压缩包是临时的，1 小时后自动删除\n建议先选「纯图模式」，一页 30 张能一次打完', 'data-pg-tip-rainbow': '', disabled: pagePackBusy || !works.length, onClick: packPage },
-                pagePackBusy ? '打包中…' : '打包本页 7z'),
-              h('button', { 'data-pg-btn': '', 'data-pg-copyfiles': '', 'data-pg-tip': '把本页后半部分作品一次粘进 QQ——春灯笼', 'data-pg-tip-rainbow': '', disabled: pageFileBusy || wcount <= halfCount, onClick: () => copyPageFiles(halfCount, Math.max(1, wcount - halfCount)) },
-                pageFileBusy ? '准备文件…' : '复制后一半')),
-            h('button', { 'data-pg-btn': '', onClick: openDownloadRoot }, '打开文件保存目录'),
+                pagePackBusy ? '打包中…' : '打包本页')),
+            h('button', { 'data-pg-btn': '', 'data-on': multi ? '' : undefined, title: multi ? '退出多选模式' : '进入多选：批量加入收藏 / 复制 / 打包 / 删除', onClick: () => (multi ? exitMulti() : setMulti(true)) }, multi ? '退出多选' : '多选'),
             h('button', {
               'data-pg-btn': '', 'data-on': pure ? '' : undefined, 'data-pg-purebtn': '',
               'data-pg-tip': '纯图模式会把作品的信息栏隐藏显示。当前共显示 ' + wcount + ' 张作品，应用纯图模式后会显示 ' + pureProjected + ' 张作品。',
@@ -9193,9 +9218,21 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
                 setPure(!pure)
                 restorePureAnchor(anchor)
               }
-            }, pure ? '退出纯图' : '纯图模式'),
-            h('button', { 'data-pg-btn': '', 'data-pg-repairbtn': '', disabled: repairBusy, title: '检查并补全缩略图、动图封面、缺页与重复；不改评分，不删原图', onClick: repairLibrary }, repairBusy ? '正在整理…' : '🧹 自动检查整理'),
-            repairMsg ? h('span', { 'data-pg-repairmsg': '', style: { fontSize: '11px', opacity: .8 } }, repairMsg) : null,
+            }, pure ? '退出纯图' : '纯图'),
+            /* 低频页级操作收进这里，和日常筛选拉开距离，避免误触 */
+            h('button', {
+              'data-pg-btn': '', 'data-pg-morebtn': '', 'data-on': morePop ? '' : undefined,
+              title: '更多：复制前半 / 后半、加载更多、打开文件保存目录、自动检查整理',
+              onClick: (e) => {
+                if (morePop) { setMorePop(null); return }
+                setScorePop(null)
+                const r = e.currentTarget.getBoundingClientRect()
+                setMorePop({
+                  x: Math.max(8, Math.min(r.right - 210, Math.max(8, window.innerWidth - 218))),
+                  y: Math.max(8, Math.min(r.bottom + 6, Math.max(8, window.innerHeight - 268))),
+                })
+              },
+            }, '···'),
           ),
           multi ? h('div', { 'data-pg-batchbar': '' },
             h('button', { 'data-pg-btn': '', disabled: !works.length, onClick: () => setPicked(works.map((w) => w.name)) }, '全选本页'),
@@ -9239,6 +9276,20 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
               w.cover ? h(LibCover, { work: w }) : null,
               h(CardMarks, { work: w }),
               pagesBadge(w.pageCount || w.pages, Array.isArray(w.files) ? w.files.length : 0),
+              /* 「收进来」只存了缩略图：点角标直接下原图（和左下角页数徽章分开，别叠在一起） */
+              (w.quick && !w.downloaded)
+                ? h('button', {
+                  'data-pg-quickbadge': '', type: 'button', tabIndex: -1,
+                  disabled: Boolean(dl[String(w.id)] && dl[String(w.id)].state === 'run'),
+                  title: '「收进来」时只存了缩略图，原图还没下载。点这里下载'
+                    + (Number(w.pageCount || w.pages) > 1 ? '（共 ' + Number(w.pageCount || w.pages) + ' 页）' : '')
+                    + '；在详情里打分到 ' + (Number(cfg?.autoDownloadMinScore ?? 9)) + ' 分以上也会自动下',
+                  onPointerDown: (e) => e.stopPropagation(),
+                  onClick: (e) => { e.stopPropagation(); if (e.currentTarget.disabled) return; downloadOne(w) },
+                }, (dl[String(w.id)] && dl[String(w.id)].state === 'run')
+                  ? '下载中'
+                  : ('仅缩略图' + (Number(w.pageCount || w.pages) > 1 ? ' · ' + Number(w.pageCount || w.pages) + 'P' : '')))
+                : null,
               dl[String(w.id)] && dl[String(w.id)].state !== 'done'
                 ? h('div', { 'data-pg-dlbar': '', title: `正在下载 ${dl[String(w.id)].done || 0} / ${dl[String(w.id)].total || 1} 页` },
                   h('i', { style: { width: `${Math.round(((dl[String(w.id)].done || 0) / Math.max(1, dl[String(w.id)].total || 1)) * 100)}%` } }))
@@ -9327,15 +9378,17 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
             const pg = Math.floor(j / pageSize) + 1
             if (pg !== libPg) setLibPage(pg)
           } }) : null,
-        /* 评分多选浮层：fixed 定位（筛选栏是 sticky，absolute 会被祖先裁掉），点背景或 Esc 关闭 */
+        /* 筛选浮层：fixed 定位（筛选栏是 sticky，absolute 会被祖先裁掉），点背景或 Esc 关闭。
+           里面合并了分级 / 状态 / 类型 三组单选，以及 0–10 分的多选（勾多项 = 任一命中）。 */
         scorePop ? h('div', { 'data-pg-scorebackdrop': '', onClick: () => setScorePop(null) }) : null,
         scorePop ? h('div', {
           'data-pg-scorepop': '', role: 'dialog', 'aria-label': '评分筛选',
           style: { left: scorePop.x, top: scorePop.y },
         },
         h('div', { 'data-pg-scorepophead': '' },
-          h('b', {}, '评分筛选'),
-          h('span', {}, scoreSelKey ? `已选 ${scoreSel.length} 档` : '全部评分')),
+          h('b', {}, '筛选'),
+          h('span', {}, filterCount ? `已选 ${filterCount} 项` : '未筛选')),
+        h('div', { 'data-pg-filterlabel': '', style: { minWidth: '0' } }, scoreParts.length ? '评分 · ' + scoreParts.join('·') : '评分'),
         h('div', { 'data-pg-scorepopgrid': '' },
           [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map((n) => h('button', {
             key: n, type: 'button', 'data-pg-scorepick': '', 'data-on': scoreSelSet.has(n) ? '' : undefined,
@@ -9356,7 +9409,49 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
           h('button', { type: 'button', onClick: () => setScoreSel(['none']) }, '只看无评分'),
           h('button', { type: 'button', title: '勾选 0–10 全部分数（不含「无评分」）', onClick: () => setScoreSel([10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]) }, '全选'),
           h('button', { type: 'button', onClick: () => setScoreSel([]) }, '清空')),
-        h('div', { 'data-pg-scorepopfoot': '' }, scoreSelKey ? '勾多项 = 任一命中，改动立即生效' : '当前不筛选评分；勾选档位即开始筛选')
+        h('div', { 'data-pg-filterrows': '' },
+          h('div', { 'data-pg-filterrow': '' },
+            h('span', { 'data-pg-filterlabel': '' }, '分级'),
+            ['all', 'allage', 'r18', 'r18g', 'ai'].map((v) => h('button', {
+              key: 'f' + v, type: 'button', 'data-pg-filterpick': '', 'data-on': filter === v ? '' : undefined,
+              'aria-pressed': filter === v ? 'true' : 'false',
+              title: v === 'ai' ? 'AI 生成的作品' : undefined,
+              onClick: () => { setFilter(v); setLibPage(1) },
+            }, FILTER_TEXT[v]))),
+          h('div', { 'data-pg-filterrow': '' },
+            h('span', { 'data-pg-filterlabel': '' }, '状态'),
+            ['downloaded', 'virtual', 'hits'].map((v) => h('button', {
+              key: 's' + v, type: 'button', 'data-pg-filterpick': '', 'data-on': filter === v ? '' : undefined,
+              'aria-pressed': filter === v ? 'true' : 'false',
+              title: v === 'hits' ? '命中喜好标签 ≥ 3 个' : (v === 'virtual' ? '还没下载原图' : '已下载原图'),
+              onClick: () => { setFilter(v); setLibPage(1) },
+            }, FILTER_TEXT[v]))),
+          h('div', { 'data-pg-filterrow': '' },
+            h('span', { 'data-pg-filterlabel': '' }, '类型'),
+            ['all', 'ugoira', 'still'].map((v) => h('button', {
+              key: 't' + v, type: 'button', 'data-pg-filterpick': '', 'data-on': ugType === v ? '' : undefined,
+              'aria-pressed': ugType === v ? 'true' : 'false',
+              onClick: () => { setUgType(v); setLibPage(1) },
+            }, UG_TEXT[v]))),
+          h('div', { 'data-pg-filterhint': '' }, '分级与状态互斥，同时只生效一项')),
+        h('div', { 'data-pg-scorepopfoot': '', style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' } },
+          h('span', {}, scoreSelKey ? '评分勾多项 = 任一命中，改动立即生效' : '改动立即生效'),
+          filterCount ? h('button', { type: 'button', 'data-pg-filterreset': '', onClick: () => { setFilter('all'); setUgType('all'); setScoreSel([]); setLibPage(1) } }, '清空筛选') : null)
+        ) : null,
+        /* 「···」溢出菜单：和筛选浮层同一套 fixed 定位，sticky 祖先不会裁 */
+        morePop ? h('div', { 'data-pg-morebackdrop': '', onClick: () => setMorePop(null) }) : null,
+        morePop ? h('div', { 'data-pg-morepop': '', role: 'menu', 'aria-label': '更多操作', style: { left: morePop.x, top: morePop.y }, onClick: (e) => e.stopPropagation() },
+          h('button', { type: 'button', 'data-pg-moreitem': '', disabled: pageFileBusy || !works.length, onClick: () => { setMorePop(null); copyPageFiles(0, halfCount) } },
+            pageFileBusy ? '准备文件…' : '复制前一半'),
+          h('button', { type: 'button', 'data-pg-moreitem': '', disabled: pageFileBusy || wcount <= halfCount, onClick: () => { setMorePop(null); copyPageFiles(halfCount, Math.max(1, wcount - halfCount)) } },
+            pageFileBusy ? '准备文件…' : '复制后一半'),
+          libPg < libPages
+            ? h('button', { type: 'button', 'data-pg-moreitem': '', title: '再加载一页（滚到底也会自动加载）', onClick: () => { setMorePop(null); goLibAppend() } }, '加载更多（共 ' + libPages + ' 页）')
+            : h('div', { 'data-pg-moreitem': '', 'data-off': '' }, '已全部加载（' + libPages + ' 页）'),
+          h('div', { 'data-pg-moresep': '' }),
+          h('button', { type: 'button', 'data-pg-moreitem': '', onClick: () => { setMorePop(null); openDownloadRoot() } }, '打开文件保存目录'),
+          h('button', { type: 'button', 'data-pg-moreitem': '', disabled: repairBusy, title: repairMsg || '检查并补全缩略图、动图封面、缺页与重复；不改评分，不删原图', onClick: () => { setMorePop(null); repairLibrary() } },
+            repairBusy ? '正在整理…' : '自动检查整理'),
         ) : null,
         menu ? h('div', { 'data-pg-ctx-backdrop': '', onClick: () => setMenu(null) }) : null,
         menu ? h('div', { 'data-pg-ctx': '', style: { left: menu.x, top: menu.y } },

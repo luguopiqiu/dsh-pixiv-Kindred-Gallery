@@ -424,6 +424,15 @@ const resetLibAll = () => { try { resetLibraryCache() } catch { /* ignore */ } l
     const seeded = seedCollectedIds(pixiv, stateRef.state)
     if (seeded > 0) { stateRef.state = saveState(home, stateRef.state); log(`全局去重：补登记 ${seeded} 件历史收集作品，共 ${Object.keys(stateRef.state.collectedIds || {}).length} 件`) }
   } catch (e) { log(`全局去重迁移失败：${e?.message ?? e}`) }
+  /* 旧版「收进来」的评分写错位置：搬到 quickScores，避免用户之前打的分凭空消失 */
+  try {
+    const moved = migrateQuickScores(stateRef.state)
+    if (moved > 0) {
+      stateRef.state = saveState(home, stateRef.state)
+      resetLibAll()
+      log(`旧版「收进来」评分迁移：${moved} 件从 works.quick 搬到 quickScores`)
+    }
+  } catch (e) { log(`旧版「收进来」评分迁移失败：${e?.message ?? e}`) }
 
   const feedback = () => {
     try { return buildFeedback(pixiv, load()) } catch (e) { log(`反馈生成失败：${e?.message ?? e}`); return { ok: false, error: String(e?.message ?? e) } }
@@ -910,17 +919,25 @@ const sweepLowScoreTrash = (state) => {
   if (!ids.length) return 0
   const downloaded = downloadedIdsOnDisk()
   let done = 0
+  let dirty = false
   for (const id of ids) {
     const job = pend[id]
     /* 已经下载到本地的作品绝不自动删：它可能正被 LoRA / 绘图工具引用 */
-    if (downloaded.has(String(id))) { delete pend[id]; continue }
+    if (downloaded.has(String(id))) { delete pend[id]; dirty = true; continue }
+    /* 「收进来」的占位没有磁盘目录，removeRoundItems 找不到它：直接撤占位 */
+    if (String(job?.round) === QUICK_ROUND) {
+      if (removeQuickWork(state, id)) done += 1
+      delete pend[id]
+      dirty = true
+      continue
+    }
     try {
       if (job?.round) removeRoundItems(pixiv, state, job.round, [id], false)
       delete pend[id]
       done += 1
     } catch (e) { log('低分回收 ' + id + ' 失败：' + (e?.message ?? e)) }
   }
-  if (done) save()
+  if (done || dirty) save()
   return done
 }
 const probeNetwork = async () => {
@@ -2759,10 +2776,12 @@ function quickWorkName(item) {
 function absorbQuickWork(st, wid, name) {
   const qw = st.quickWorks ? st.quickWorks[wid] : null
   if (!qw) return
-  const sc = Number.isFinite(Number(qw.score)) ? Number(qw.score) : null
+  const okScore = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v))
+  const qs = st.quickScores ? st.quickScores[wid] : null
+  const sc = okScore(qw.score) ? Number(qw.score) : (qs && okScore(qs.score) ? Number(qs.score) : null)
   delete st.quickWorks[wid]
+  if (st.quickScores) delete st.quickScores[wid]
   if (sc !== null) st.library[name] = { ...(st.library[name] || {}), score: sc, updatedAt: new Date().toISOString() }
-  if (st.quickScores && st.quickScores[wid]) st.library[name] = { ...(st.library[name] || {}), score: Number(st.quickScores[wid].score), updatedAt: new Date().toISOString() }
   if (qw.collection) { try { collectionAdd(st, qw.collection, [name]) } catch { /* ignore */ } }
   if (qw.name && qw.name !== name) {
     const moved = st.library[qw.name]
@@ -2818,6 +2837,95 @@ function maybeQueueQuickDownload(id, score) {
   if (!Number.isFinite(Number(score)) || Number(score) < min) return false
   if (isDownloaded(String(id))) return false
   return queueQuickDownload(id)
+}
+
+/**
+ * 收藏库给「收进来」的作品打分：统一写到 quickWorks + quickScores。
+ * 以前前端走 /rate-work(round='quick') 把分数写进 works.quick，而 listLibrary 拼 quick 卡片时
+ * 只读 quickWorks.score / quickScores —— 于是打完刷新就回到旧值，看起来「没反应」。
+ * 这里同时把 library[name] 与 libraryAdded[name] 更新成同一份，转正（absorbQuickWork）时才能带走。
+ */
+function setQuickScore(st, id, score, note = '') {
+  const wid = String(id || '').replace(/\D/g, '')
+  if (!wid) return ''
+  const qw = st.quickWorks && st.quickWorks[wid]
+  if (!qw) return ''
+  const name = qw.name || quickWorkName(qw)
+  const at = new Date().toISOString()
+  const noteTxt = String(note || '').slice(0, 200)
+  qw.name = name
+  /* 这里必须删字段而不是写 null：Number(null) === 0，列表会把它当成「0 分」而不是「未评」 */
+  if (score === null || score === '' || !Number.isFinite(Number(score))) delete qw.score
+  else qw.score = Number(score)
+  qw.scoredAt = at
+  st.quickScores = st.quickScores || {}
+  if (score === null || score === '' || !Number.isFinite(Number(score))) delete st.quickScores[wid]
+  else st.quickScores[wid] = { score: Number(score), at, note: noteTxt }
+  st.library = st.library || {}
+  st.library[name] = { ...(st.library[name] || {}), score, note: noteTxt, updatedAt: at }
+  st.libraryAdded = st.libraryAdded || {}
+  st.libraryAdded[name] = {
+    ...(st.libraryAdded[name] || { at }),
+    at: (st.libraryAdded[name] && st.libraryAdded[name].at) || at,
+    round: QUICK_ROUND,
+    id: wid,
+    virtual: true,
+    title: qw.title || '',
+  }
+  return name
+}
+
+/** 低分回收 / 手动删除「收进来」的作品：清占位与分数。它本来就没原图，不碰磁盘。 */
+function removeQuickWork(st, id) {
+  const wid = String(id || '').replace(/\D/g, '')
+  if (!wid) return false
+  const qw = (st.quickWorks || {})[wid] || null
+  const name = String((qw && qw.name) || '')
+  let hit = Boolean(qw)
+  if (st.quickWorks) delete st.quickWorks[wid]
+  if (st.quickScores) delete st.quickScores[wid]
+  if (st.works && st.works[QUICK_ROUND]) { delete st.works[QUICK_ROUND][wid]; hit = true }
+  if (st.collectedIds) { delete st.collectedIds[wid]; hit = true }
+  if (name) {
+    if (st.library) delete st.library[name]
+    if (st.libraryAdded) delete st.libraryAdded[name]
+    if (st.workTags) delete st.workTags[name]
+    for (const c of Object.values(st.collections || {})) {
+      if (c && Array.isArray(c.works)) c.works = c.works.filter((n) => n !== name)
+    }
+  }
+  return hit
+}
+
+/**
+ * 旧版在收藏库给「收进来」的作品打分，会把分数误写进 works.quick；
+ * 启动时搬回 quickScores（并补 quickWorks.score），再把这层脏数据删掉，
+ * 否则 scoreIndex 会遍历到它，把 quick 分数当成该 pid 的「正主分数」。
+ */
+function migrateQuickScores(st) {
+  const bad = st && st.works ? st.works[QUICK_ROUND] : null
+  if (!bad || !Object.keys(bad).length) return 0
+  st.quickScores = st.quickScores || {}
+  st.library = st.library || {}
+  let n = 0
+  for (const [id, rec] of Object.entries(bad)) {
+    if (!rec || rec.score === null || rec.score === '') continue
+    const sc = Number(rec.score)
+    if (!Number.isFinite(sc)) continue
+    const at = (rec && rec.updatedAt) || new Date().toISOString()
+    if (!st.quickScores[id]) st.quickScores[id] = { score: sc, at, note: '旧版收藏库打分迁移' }
+    const qw = st.quickWorks && st.quickWorks[id]
+    if (qw && !Number.isFinite(Number(qw.score))) {
+      qw.score = sc
+      const name = qw.name || quickWorkName(qw)
+      if (!st.library[name] || !Number.isFinite(Number(st.library[name].score))) {
+        st.library[name] = { ...(st.library[name] || {}), score: sc, updatedAt: at }
+      }
+    }
+    n += 1
+  }
+  delete st.works[QUICK_ROUND]
+  return n
 }
   /* 卡片/作品库的缩略图与动图循环体在后台先备好：谁被看到谁先下，不挡 /round 响应。 */
   const prefetchBusy = new Set()
@@ -6009,11 +6117,10 @@ function maybeQueueQuickDownload(id, score) {
           st.rateLog.push({ id, score: Number(score), tags: [], at: Date.now() })
           if (st.rateLog.length > 800) st.rateLog = st.rateLog.slice(-800)
         }
+        /* 已经收进来的作品：四份数据（quickWorks/quickScores/library/libraryAdded）一起同步；
+           未评时删字段而不是写 null（Number(null) === 0，会被当成 0 分） */
         const qw = st.quickWorks ? st.quickWorks[id] : null
-        if (qw) {
-          qw.score = score
-          if (qw.name) st.library[qw.name] = { ...(st.library[qw.name] || {}), score, updatedAt: new Date().toISOString() }
-        }
+        if (qw) setQuickScore(st, id, score)
         save()
         feedback()
         try { resetLibAll() } catch { /* ignore */ }
@@ -7019,17 +7126,29 @@ function maybeQueueQuickDownload(id, score) {
         if (!round || !id) return bad(400, '缺少 round/id')
         const score = scoreBody(body?.score)
         const state = load()
-        state.works[round] = state.works[round] || {}
-        state.works[round][id] = { ...(state.works[round][id] || {}), score, note: String(body?.note || ''), updatedAt: new Date().toISOString() }
-        let added = false
+        /* 「收进来」的作品是 quick 占位（virtual: true / round: quick），
+           分数只认 quickWorks + quickScores；写 works.quick 谁都读不到（旧 bug 的根因）。 */
+        const isQuick = round === QUICK_ROUND
+        let quickName = ''
+        if (isQuick) {
+          quickName = setQuickScore(state, id, score, String(body?.note || ''))
+          if (!quickName) return bad(404, '这件「收进来」的作品不在了，刷新作品库再试')
+        } else {
+          state.works[round] = state.works[round] || {}
+          state.works[round][id] = { ...(state.works[round][id] || {}), score, note: String(body?.note || ''), updatedAt: new Date().toISOString() }
+        }
+        let added = isQuick
         const lowRules = state.config.lowScoreTrash || { on: true, threshold: 5, delayMin: 30, instant: false }
         const lowStrike = score !== null && lowRules.on !== false && score <= Number(lowRules.threshold ?? 5)
         if (lowStrike) {
           state.pendingTrash = state.pendingTrash || {}
           const due = lowRules.instant ? Date.now() : Date.now() + Number(lowRules.delayMin ?? 30) * 60000
           state.pendingTrash[id] = { round, score, due, at: new Date().toISOString() }
+        } else if (state.pendingTrash && state.pendingTrash[id]) {
+          /* 分数改到达标线以上就撤销待回收：以前只写不清，改高也会在到点后被删 */
+          delete state.pendingTrash[id]
         }
-        if (score !== null && !lowStrike && state.config.autoAddRated !== false) {
+        if (!isQuick && score !== null && !lowStrike && state.config.autoAddRated !== false) {
           const item = loadRound(pixiv, round).items.find((x) => String(x.id) === id)
           const key = `id:${id}`
           state.libraryAdded[key] = state.libraryAdded[key] || {
@@ -7042,7 +7161,9 @@ function maybeQueueQuickDownload(id, score) {
           added = true
         }
         try {
-          const item2 = loadRound(pixiv, round).items.find((x) => String(x.id) === id)
+          const item2 = isQuick
+            ? ((state.quickWorks || {})[id] || null)
+            : loadRound(pixiv, round).items.find((x) => String(x.id) === id)
           // 权重只认作品自带标签；单件作品手动加/移除的标签只做记录，不参与推送计算
           const edits = tagEditsOf(state, id)
           const rmKeys = new Set((edits.rm || []).map(normGradeTag))
@@ -7056,6 +7177,11 @@ function maybeQueueQuickDownload(id, score) {
         } catch (e) { log('动态标签结算失败：' + (e?.message ?? e)) }
         save()
         feedback()
+        /* quick 没有轮次目录，autoDownloadRoundWork 拿不到元数据；走它自己的下载队列 */
+        if (isQuick) {
+          const autoDownload = score === null ? false : maybeQueueQuickDownload(id, score)
+          return ok({ round, id, score, name: quickName, added: true, autoDownload })
+        }
         // 「评分达标自动下载」：入库（打分）后如果分数够高，后台把它交给刷Pixiv 落盘
         let autoQueued = false
         const minScore = Number(state.config.autoDownloadMinScore ?? 9)
@@ -7086,6 +7212,21 @@ function maybeQueueQuickDownload(id, score) {
           if (wid) name = Object.keys(state.library || {}).find((k) => String(k).endsWith('_' + wid)) || ''
         }
         if (!name) return bad(400, '缺少 name（这件还没进作品库？先「收进来」再打分）')
+        /* 兜底：name 对应的是「收进来」的 quick 占位时，写回 quick 表，
+           否则只写 library[name]，列表拼 quick 卡片时读不到（旧入口打完分看着没反应）。 */
+        if (state.quickWorks) {
+          const qid = Object.keys(state.quickWorks).find((k) => {
+            const q = state.quickWorks[k]
+            return Boolean(q) && (q.name || quickWorkName(q)) === name
+          })
+          if (qid) {
+            setQuickScore(state, qid, score, String(body?.note || ''))
+            save()
+            feedback()
+            const autoDownload = score === null ? false : maybeQueueQuickDownload(qid, score)
+            return ok({ name, score, quick: true, autoDownload })
+          }
+        }
         state.library[name] = { ...(state.library[name] || {}), score, note: String(body?.note || ''), updatedAt: new Date().toISOString() }
         save()
         // 作品库的目录名末尾带 `_<id>`，有的话也能触发「评分达标自动点赞/收藏」
@@ -7567,7 +7708,9 @@ function maybeQueueQuickDownload(id, score) {
           }
           const results = await mapPool(todo, WORK_CONCURRENCY, async (it) => {
             const round = roundOf.get(it.name) || ''
-            const src = roundItems.get(String(it.id)) || {}
+            /* 「收进来」的 quick 作品不在轮次里：用 quickWorks 的元数据兜底，
+               否则只有 id，目录名会落成 unknown/<id>_<id>，作品库里就多一张兜底卡 */
+            const src = roundItems.get(String(it.id)) || ((state.quickWorks || {})[String(it.id)] || {})
             const job = dlJob(it.id)
             job.state = 'run'; job.done = 0; job.total = 1; job.at = Date.now()
             try {
@@ -7577,7 +7720,7 @@ function maybeQueueQuickDownload(id, score) {
               })
               job.state = 'done'; job.done = job.total; job.at = Date.now()
               state.libraryAdded[r.dir.split(/[\\/]/).pop()] = { at: new Date().toISOString(), round, id: String(it.id) }
-              return { ok: true, id: String(it.id), bytes: r.bytes }
+              return { ok: true, id: String(it.id), name: r.dir.split(/[\\/]/).pop(), bytes: r.bytes }
             } catch (e) {
               job.state = 'fail'; job.error = String(e?.message ?? e).slice(0, 120); job.at = Date.now()
               log(`批量下载失败（${it.id}）：${e?.message ?? e}`)
@@ -7585,7 +7728,10 @@ function maybeQueueQuickDownload(id, score) {
             }
           })
           for (const r of results) {
-            if (r?.ok) { saved += 1; bytes += r.bytes } else if (r) failed.push({ id: r.id, error: r.error })
+            if (!r?.ok) { if (r) failed.push({ id: r.id, error: r.error }); continue }
+            saved += 1; bytes += r.bytes
+            /* 「收进来」的占位下载完要转正：分数、收藏夹搬到真实目录名，别留 quick 记录 */
+            try { absorbQuickWork(state, String(r.id), String(r.name || '')) } catch { /* ignore */ }
           }
           if (saved) {
             markCollected(state, results.filter((r) => r?.ok).map((r) => String(r.id)), {})
