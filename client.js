@@ -2495,6 +2495,33 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
    伪元素绝对定位往上铺 180px，不参与布局，所以不会把内容顶动，也不会在未吸附时遮住屏幕上方。
    只有滚走以后（libAtTop=false 时打的 data-stuck）才生成。 */
 [data-pg-filters][data-stuck]::before{content:'';position:absolute;left:0;right:0;bottom:100%;height:180px;background:inherit;pointer-events:none;}
+/* 作品库筛选栏统一控件样式：搜索框 / 三只下拉 / 「评分」按钮 用同一套高度、圆角、底色、字号，
+   下拉的原生箭头换成和「▾」同形的细箭头（2026-12-04 主人要求：一行里样式必须一致） */
+[data-pg-lib-main] [data-pg-filters] [data-pg-input],
+[data-pg-lib-main] [data-pg-filters] [data-pg-btn][data-pg-scorefilter]{box-sizing:border-box;height:30px;padding:0 10px;border-radius:8px;border:1px solid rgba(127,127,127,.34);background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.10));font:inherit;font-size:12px;line-height:28px;}
+[data-pg-lib-main] [data-pg-filters] select[data-pg-input]{cursor:pointer;padding-right:24px;appearance:none;-webkit-appearance:none;-moz-appearance:none;background-repeat:no-repeat;background-position:right 8px center;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5' viewBox='0 0 9 5'%3E%3Cpath d='M0 0h9L4.5 5z' fill='%2394a3b8'/%3E%3C/svg%3E");}
+[data-pg-theme="light"] [data-pg-lib-main] [data-pg-filters] select[data-pg-input]{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5' viewBox='0 0 9 5'%3E%3Cpath d='M0 0h9L4.5 5z' fill='%2364748b'/%3E%3C/svg%3E");}
+[data-pg-lib-main] [data-pg-filters] [data-pg-input]:focus{border-color:#3b82f6;}
+[data-pg-lib-main] [data-pg-filters] select[data-pg-input]:focus-visible{outline:2px solid rgba(96,165,250,.5);outline-offset:1px;}
+/* 评分多选浮层：筛选栏是 sticky，浮层用 fixed 才不会被祖先的 overflow 裁掉 */
+[data-pg-scorebackdrop]{position:fixed;inset:0;z-index:188;background:transparent;}
+[data-pg-scorepop]{position:fixed;z-index:189;width:292px;padding:10px 11px 9px;border-radius:13px;display:flex;flex-direction:column;gap:9px;background:var(--dsw-alias-bg-layer-1,#171a20);border:1px solid rgba(127,127,127,.34);box-shadow:0 18px 46px rgba(0,0,0,.55);}
+[data-pg-scorepophead]{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;}
+[data-pg-scorepophead] b{font-size:12.5px;letter-spacing:.02em;}
+[data-pg-scorepophead] span{font-size:11px;color:#94a3b8;font-variant-numeric:tabular-nums;}
+[data-pg-scorepopgrid]{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;}
+[data-pg-scorepick]{height:28px;border-radius:8px;border:1px solid rgba(127,127,127,.34);background:rgba(127,127,127,.10);color:inherit;font:inherit;font-size:12px;font-weight:700;cursor:pointer;font-variant-numeric:tabular-nums;}
+[data-pg-scorepick]:hover{border-color:rgba(56,189,248,.7);background:rgba(56,189,248,.14);}
+[data-pg-scorepick][data-on]{border-color:#2563eb;background:linear-gradient(180deg,#3b82f6,#2563eb);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.28);}
+[data-pg-scorenone]{grid-column:1/-1;}
+[data-pg-scorepopquick]{display:flex;flex-wrap:wrap;gap:4px;}
+[data-pg-scorepopquick] button{height:24px;padding:0 8px;border-radius:999px;border:1px dashed rgba(127,127,127,.42);background:transparent;color:inherit;font:inherit;font-size:11px;cursor:pointer;}
+[data-pg-scorepopquick] button:hover{border-style:solid;border-color:rgba(56,189,248,.7);background:rgba(56,189,248,.14);}
+[data-pg-scorepopfoot]{font-size:10.5px;line-height:1.5;color:#64748b;}
+[data-pg-theme="light"] [data-pg-scorepop]{background:#ffffff;border-color:rgba(15,23,42,.14);box-shadow:0 18px 40px rgba(15,23,42,.18);}
+[data-pg-theme="light"] [data-pg-scorepick]{background:#f1f5f9;border-color:rgba(15,23,42,.12);color:#0f172a;}
+[data-pg-theme="light"] [data-pg-scorepick][data-on]{background:linear-gradient(180deg,#3b82f6,#2563eb);border-color:#2563eb;color:#fff;}
+[data-pg-theme="light"] [data-pg-scorepophead] span,[data-pg-theme="light"] [data-pg-scorepopfoot]{color:#475569;}
 [data-pg-filterrows]{display:flex;flex-direction:column;gap:7px;padding:2px 0 1px;}
 [data-pg-filterrow]{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
 [data-pg-filterlabel]{font-size:10.5px;line-height:1;font-weight:800;letter-spacing:.08em;color:var(--pg-fg3);min-width:30px;}
@@ -7697,9 +7724,27 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
       const [sort, setSort] = React.useState('added-desc')
       const [filter, setFilter] = React.useState('all')
       const [ugType, setUgType] = React.useState('all')
-      const [scoreFilter, setScoreFilter] = React.useState('')
-      // 「全部评分」没有可比较的评分档位，选它时「评分从低到高」不参与排序
-      React.useEffect(() => { if (!scoreFilter && sort === 'score-asc') setSort('score-desc') }, [scoreFilter, sort])
+      /* 评分筛选改成多选：0–10 按整分归档，'none' 是「无评分」。
+         空数组 = 全部评分（不筛）；勾多项 = 任一命中。 */
+      const [scoreSel, setScoreSel] = React.useState([])
+      const [scorePop, setScorePop] = React.useState(null)
+      const scoreSelSet = React.useMemo(() => new Set(scoreSel), [scoreSel])
+      const scoreSelKey = scoreSel.join(',')
+      const toggleScore = (v) => setScoreSel((prev) => (prev.indexOf(v) >= 0 ? prev.filter((x) => x !== v) : prev.concat([v])))
+      const scoreParts = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].filter((n) => scoreSelSet.has(n)).map(String)
+      if (scoreSelSet.has('none')) scoreParts.push('无')
+      const scoreLabel = '评分'
+        + (scoreParts.length ? ' ' + (scoreParts.length <= 3 ? scoreParts.join('·') : scoreParts.slice(0, 2).join('·') + ` +${scoreParts.length - 2}`) : '')
+        + ' ▾'
+      /* 没选任何档位时「评分从低到高」没有意义；选了就能用（含只选「无评分」） */
+      React.useEffect(() => { if (!scoreSelKey && sort === 'score-asc') setSort('score-desc') }, [scoreSelKey, sort])
+      /* 浮层开着时 Esc 关闭，capture 阶段拦一下，避免同时把详情页关掉 */
+      React.useEffect(() => {
+        if (!scorePop) return undefined
+        const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setScorePop(null) } }
+        window.addEventListener('keydown', onKey, true)
+        return () => window.removeEventListener('keydown', onKey, true)
+      }, [scorePop])
       const [libPage, setLibPage] = React.useState(1)
   // 纯图模式：只留封面，一页 30 张（主人 2026-11-20 要）
   const [pure, setPure] = React.useState(() => { try { return localStorage.getItem('pixiv-gallery.pure') === '1' } catch { return false } })
@@ -7726,7 +7771,7 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
       const [pagePackBusy, setPagePackBusy] = React.useState(false)
       const [pageFileBusy, setPageFileBusy] = React.useState(false)
       // 换收藏夹或换标签时自动抹掉搜索 / 筛选 / 页码，免得点进去一片空白
-      React.useEffect(() => { setQ(''); setFilter('all'); setUgType('all'); setScoreFilter(''); setLibPage(1) }, [kind, name])
+      React.useEffect(() => { setQ(''); setFilter('all'); setUgType('all'); setScoreSel([]); setScorePop(null); setLibPage(1) }, [kind, name])
         /* 动图补齐：作品库里已收集的动图，把整段循环 webp 落进作品目录（后台慢慢补，不打断浏览） */
         React.useEffect(() => {
           if (kind !== 'all') return undefined
@@ -7894,7 +7939,7 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
         }, { root: null, rootMargin: '0px', threshold: 0 })
         io.observe(mark)
         return () => { try { io.disconnect() } catch { /* ignore */ } }
-      }, [lib, libPage, pure, kind, name, q, filter, sort, scoreFilter])
+      }, [lib, libPage, pure, kind, name, q, filter, sort, scoreSelKey])
       /* 层 2：离视口很远的卡片把封面 src 摘掉，回到近旁再挂回去。
          content-visibility:auto 只省渲染和布局，**不卸载已解码的位图**；
          360px 封面解码后约 0.7MB，累积到上千件就是几百 MB。这里把位图数量钉在视口附近。 */
@@ -7919,7 +7964,7 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
         }, { root: null, rootMargin: '300% 0px', threshold: 0 })
         cards.forEach((c) => io.observe(c))
         return () => { try { io.disconnect() } catch { /* ignore */ } }
-      }, [lib, libPage, pure, kind, name, q, filter, sort, scoreFilter])
+      }, [lib, libPage, pure, kind, name, q, filter, sort, scoreSelKey])
       /* LibraryView2 F5：作品库页也能软刷新 */
       React.useEffect(() => pgAddSoftRefresh(() => load()), [load])
       // 下载进度：每 1.5 秒拉一次任务表；卡片底部画进度条，顶部消息栏报「正在下载《…》 N%」
@@ -8010,6 +8055,12 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
           window.setTimeout(() => { try { el.removeAttribute('data-flash') } catch { /* ignore */ } }, 1300)
         }, 120)
       }, [])
+      /* 分数读成数字；没评过分的返回 null（'' / null / NaN 都算没评分） */
+      const scoreOf = (w) => {
+        const raw = w.userScore
+        if (raw === null || raw === undefined || raw === '' || !Number.isFinite(Number(raw))) return null
+        return Number(raw)
+      }
       const works = (lib?.works || []).filter((w) => {
         if (kind === 'collection') return (current?.works || []).includes(w.name)
         if (kind === 'tag') return [(w.listTags || []), (w.tags || [])].some((arr) => arr.some((n) => normTagKey(n) === normTagKey(name)))
@@ -8034,13 +8085,12 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
         if (ugType === 'still' && w.ugoira) return false
         return true
       }).filter((w) => {
-        if (!scoreFilter) return true
-        const n = Number(w.userScore)
-        /* 「无评分」：下载了但一次都没打过分的那批。null 要用 ==null 判，Number(null)=0 会误判成 0 分 */
-        const unscored = n == null || w.userScore === '' || !Number.isFinite(n)
-        if (scoreFilter === 'none') return unscored
-        if (unscored) return false
-        return Math.floor(Math.max(1, Math.min(10, n))) === Number(scoreFilter)
+        if (!scoreSel.length) return true
+        const n = scoreOf(w)
+        /* 「无评分」：下载了但一次都没打过分的那批 */
+        if (n === null) return scoreSelSet.has('none')
+        /* 按整分归档：9.0–9.9 都算 9 分；10 分单列；0 分不再被并进 1 分 */
+        return scoreSelSet.has(Math.max(0, Math.min(10, Math.floor(n))))
       }).sort((a, b) => {
         if (sort === 'custom') {
           const ia = ordIdx.has(a.name) ? ordIdx.get(a.name) : 1e9
@@ -8058,8 +8108,8 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
         if (sort === 'size-desc') return (Number(b.sizeBytes) || 0) - (Number(a.sizeBytes) || 0)
         if (sort === 'size-asc') return (Number(a.sizeBytes) || 0) - (Number(b.sizeBytes) || 0)
         if (sort === 'hits-desc') return (Number(b.hitCount) || 0) - (Number(a.hitCount) || 0)
-        if (sort === 'score-asc') return (a.userScore ?? -1) - (b.userScore ?? -1)
-        return (b.userScore ?? -1) - (a.userScore ?? -1)
+        if (sort === 'score-asc') return (scoreOf(a) ?? 99) - (scoreOf(b) ?? 99)
+        return (scoreOf(b) ?? -1) - (scoreOf(a) ?? -1)
       })
       const libPages = Math.max(1, Math.ceil(works.length / pageSize))
       const libPg = Math.min(libPage, libPages)
@@ -8124,7 +8174,7 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
         if (grid && typeof ResizeObserver !== 'undefined') { ro = new ResizeObserver(calc); ro.observe(grid) }
         return () => { window.clearTimeout(t); window.removeEventListener('resize', calc); if (ro) ro.disconnect() }
       }, [libPg, pageWorks.length, pure, kind, name])
-      React.useEffect(() => { setLibPage(1) }, [name, kind, q, filter, sort, scoreFilter])
+      React.useEffect(() => { setLibPage(1) }, [name, kind, q, filter, sort, scoreSelKey])
       /* ---- 0.7.58 长按信息栏拖动：卡间排序 / 拖进收藏夹 / 拖到喜爱标签区 ---- */
       const titleOfName = (n) => {
         const w = worksRef.current.find((x) => x.name === n)
@@ -8995,7 +9045,7 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
             h('select', { 'data-pg-input': '', value: sort, onChange: (e) => setSort(e.target.value), style: { maxWidth: '170px' } },
               h('option', { value: 'custom' }, '自定义（拖动排序）'),
               h('option', { value: 'score-desc' }, '评分从高到低'),
-              h('option', { value: 'score-asc', disabled: !scoreFilter, title: !scoreFilter ? '「全部评分」下不可用；先选一个具体评分（如 8 分）再用它排序' : undefined }, scoreFilter ? '评分从低到高' : '评分从低到高（先选评分）'),
+              h('option', { value: 'score-asc', disabled: !scoreSelKey, title: !scoreSelKey ? '「全部评分」下不可用；先勾评分档位（如 8 分、9 分）再用它排序' : undefined }, scoreSelKey ? '评分从低到高' : '评分从低到高（先选评分）'),
               h('option', { value: 'added-desc' }, '最近加入 → 最晚加入'),
               h('option', { value: 'added-asc' }, '最晚加入 → 最近加入'),
               h('option', { value: 'size-desc' }, '文件最大 → 最小'),
@@ -9015,10 +9065,19 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
               h('option', { value: 'all' }, '动图类型'),
               h('option', { value: 'ugoira' }, '动图'),
               h('option', { value: 'still' }, '静图')),
-            h('select', { 'data-pg-input': '', 'data-pg-scorefilter': '', value: scoreFilter, onChange: (e) => setScoreFilter(e.target.value), style: { maxWidth: '112px' }, title: '按评分筛选（按整分归档，例如 9 分含 9.0–9.9）' },
-              h('option', { value: '' }, '全部评分'),
-              h('option', { value: 'none' }, '无评分'),
-              [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((n) => h('option', { key: n, value: String(n) }, `${n} 分`))),
+            h('button', {
+              'data-pg-btn': '', 'data-pg-scorefilter': '', 'data-on': scoreSelKey ? '' : undefined,
+              'data-pg-scoreopen': scorePop ? '' : undefined,
+              title: '按评分筛选：可多选，勾多项 = 任一命中；按整分归档（9 分含 9.0–9.9）',
+              onClick: (e) => {
+                if (scorePop) { setScorePop(null); return }
+                const r = e.currentTarget.getBoundingClientRect()
+                setScorePop({
+                  x: Math.max(8, Math.min(r.left, Math.max(8, window.innerWidth - 304))),
+                  y: Math.max(8, Math.min(r.bottom + 6, Math.max(8, window.innerHeight - 336))),
+                })
+              },
+            }, scoreLabel),
             h('span', { 'data-pg-note': '', 'data-pg-libcount': '', title: '已显示 / 当前筛选结果件数；括号里是筛选前的全库总数' },
               '已显示 ' + pageWorks.length + ' / ' + works.length + ' 件'
               + (Number(lib?.total) > works.length ? '（全库 ' + lib.total + '）' : '')),
@@ -9181,6 +9240,37 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
             const pg = Math.floor(j / pageSize) + 1
             if (pg !== libPg) setLibPage(pg)
           } }) : null,
+        /* 评分多选浮层：fixed 定位（筛选栏是 sticky，absolute 会被祖先裁掉），点背景或 Esc 关闭 */
+        scorePop ? h('div', { 'data-pg-scorebackdrop': '', onClick: () => setScorePop(null) }) : null,
+        scorePop ? h('div', {
+          'data-pg-scorepop': '', role: 'dialog', 'aria-label': '评分筛选',
+          style: { left: scorePop.x, top: scorePop.y },
+        },
+        h('div', { 'data-pg-scorepophead': '' },
+          h('b', {}, '评分筛选'),
+          h('span', {}, scoreSelKey ? `已选 ${scoreSel.length} 档` : '全部评分')),
+        h('div', { 'data-pg-scorepopgrid': '' },
+          [10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0].map((n) => h('button', {
+            key: n, type: 'button', 'data-pg-scorepick': '', 'data-on': scoreSelSet.has(n) ? '' : undefined,
+            'aria-pressed': scoreSelSet.has(n) ? 'true' : 'false',
+            title: n === 10 ? '10 分' : `${n} 分（含 ${n}.0–${n}.9）`,
+            onClick: () => toggleScore(n),
+          }, String(n))),
+          h('button', {
+            key: 'none', type: 'button', 'data-pg-scorepick': '', 'data-pg-scorenone': '',
+            'data-on': scoreSelSet.has('none') ? '' : undefined,
+            'aria-pressed': scoreSelSet.has('none') ? 'true' : 'false',
+            title: '下载了但一次都没打过分的那批',
+            onClick: () => toggleScore('none'),
+          }, '无评分')),
+        h('div', { 'data-pg-scorepopquick': '' },
+          h('button', { type: 'button', title: '勾选 8、9、10 分', onClick: () => setScoreSel([8, 9, 10]) }, '≥8 分'),
+          h('button', { type: 'button', title: '勾选 0–5 分（清库时用）', onClick: () => setScoreSel([0, 1, 2, 3, 4, 5]) }, '≤5 分'),
+          h('button', { type: 'button', onClick: () => setScoreSel(['none']) }, '只看无评分'),
+          h('button', { type: 'button', title: '勾选 0–10 全部分数（不含「无评分」）', onClick: () => setScoreSel([10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]) }, '全选'),
+          h('button', { type: 'button', onClick: () => setScoreSel([]) }, '清空')),
+        h('div', { 'data-pg-scorepopfoot': '' }, scoreSelKey ? '勾多项 = 任一命中，改动立即生效' : '当前不筛选评分；勾选档位即开始筛选')
+        ) : null,
         menu ? h('div', { 'data-pg-ctx-backdrop': '', onClick: () => setMenu(null) }) : null,
         menu ? h('div', { 'data-pg-ctx': '', style: { left: menu.x, top: menu.y } },
           h('div', { 'data-pg-note': '', style: { padding: '3px 9px 5px' } }, menu.name),
