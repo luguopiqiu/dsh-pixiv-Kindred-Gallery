@@ -19,7 +19,7 @@ window.__ModuleLoader__.load({
 
     /* 这一份前端是哪个版本：跟 /status 回的 version 一比就知道界面是不是旧的。
        插件的前端 bundle 只在启动/刷新时从磁盘取，所以旧的那份里没有新代码，只能整页重取。 */
-    const CLIENT_BUILD = '1.7.8'
+    const CLIENT_BUILD = '1.7.9'
     /* 按过刷新之后要有个看得见的交代：整页重取这件事本身没有反馈，只能自己留个记号。
        宿主那边 F5 才是真重载（自己的 Ctrl+R 监视常被截胡），所以不能靠「有没有走 pgReload」判断，
        改成每次加载都盖一个时间戳：上一枚还在、而且很近，就是刚刷新过。 */
@@ -624,7 +624,7 @@ pgDialogKeys()
       }, [req])
       const ok = () => onDone(req.kind === 'prompt' ? val : true)
       const cancel = () => onDone(req.kind === 'prompt' ? null : false)
-      return h('div', { 'data-pg-modal': '', style: { zIndex: 10060 }, onClick: cancel },
+      return h('div', { 'data-pg-modal': '', 'data-pg-promptbox': '', style: { zIndex: 2147483600 }, onClick: cancel },
         h('div', { 'data-pg-sheet': '', style: { maxWidth: '540px' }, onClick: (e) => e.stopPropagation() },
           h('div', { 'data-pg-title': '', 'data-long': (String(req.title || '').includes('\n') || String(req.title || '').length > 42) ? '' : undefined }, req.title || ''),
           req.message ? h('div', { 'data-pg-note': '', style: { whiteSpace: 'pre-wrap', lineHeight: 1.6 } }, req.message) : null,
@@ -2473,6 +2473,7 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
 /* 卡片（轮次详情）里每件作品也要带分数：评过的显示分数，没评的显式写「未评分」 */
 [data-pg-workscore]{position:absolute;right:6px;bottom:6px;z-index:2;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:800;line-height:16px;color:#0b1220;background:rgba(250,204,21,.94);box-shadow:0 2px 8px rgba(0,0,0,.35);}
 [data-pg-workscore][data-none]{color:rgba(226,232,240,.9);background:rgba(30,41,59,.86);border:1px solid rgba(148,163,184,.45);}
+[data-pg-workscore][data-in-info]{position:static;align-self:flex-start;display:inline-flex;align-items:center;box-shadow:none;}
 [data-pg-pfrow]{display:flex;align-items:flex-start;gap:10px;}
 [data-pg-pfrow] b{display:block;font-size:14px;font-weight:750;color:var(--pg-fg1);}
 [data-pg-pfrow] span{display:block;font-size:12px;line-height:1.55;color:rgba(148,163,184,.95);margin-top:3px;}
@@ -2575,7 +2576,9 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
 [data-pg-dlpickcell][data-on] s{background:#38bdf8;border-color:#38bdf8;}
 /* 多图平铺展开 / 批量下载页 */
 [data-pg-spread]{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:rgba(7,11,17,.975);color:#e2e8f0;backdrop-filter:blur(12px);}
-[data-pg-spreadhead]{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid rgba(148,163,184,.2);background:rgba(10,15,23,.96);flex-shrink:0;}
+[data-pg-spreadhead]{display:flex;align-items:center;gap:10px;padding:56px 20px 14px;border-bottom:1px solid rgba(148,163,184,.2);background:rgba(10,15,23,.96);flex-shrink:0;}
+[data-pg-spreadclose]{margin-left:auto;flex:none;}
+[data-pg-spreadhead] [data-pg-spreadclose]{margin-left:auto;}
 [data-pg-spreadhead] h2{margin:0 0 3px;font-size:18px;font-weight:800;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 [data-pg-spreadmeta]{font-size:12px;color:var(--pg-fg3);font-variant-numeric:tabular-nums;}
 [data-pg-spreadbody]{flex:1;overflow:auto;padding:16px 20px 22px;scrollbar-gutter:stable;}
@@ -2585,6 +2588,17 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
 [data-pg-spreadcell][data-multi]{cursor:pointer;}
 [data-pg-spreadcell] img{width:100%;height:auto;object-fit:contain;display:block;background:transparent;}
 [data-pg-spreadcell] i{position:absolute;left:4px;top:4px;z-index:2;font-style:normal;font-size:10px;font-weight:800;line-height:14px;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.66);color:var(--pg-fg1);pointer-events:none;}
+/* 页码徽章：一个圆坑 + 中间的数字。深色＝黑洞白字，浅色＝白洞黑字，选中一律绿洞白字 */
+[data-pg-spreadcell] i[data-pg-pageno]{left:6px;top:6px;width:21px;height:21px;padding:0;border-radius:50%;display:grid;place-items:center;line-height:1;font-size:11px;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:0;background:rgba(8,12,18,.82);color:#f8fafc;border:1px solid rgba(255,255,255,.24);box-shadow:0 1px 4px rgba(0,0,0,.4);}
+[data-pg-spreadcell][data-on] i[data-pg-pageno]{background:#22c55e;color:#fff;border-color:#16a34a;box-shadow:0 0 0 1px rgba(34,197,94,.45),0 1px 6px rgba(22,163,74,.45);}
+[data-pg-theme="light"] [data-pg-spreadcell] i[data-pg-pageno]{background:#ffffff;color:#101418;border-color:rgba(0,0,0,.16);box-shadow:0 1px 4px rgba(0,0,0,.2);}
+[data-pg-theme="light"] [data-pg-spreadcell][data-on] i[data-pg-pageno]{background:#22c55e;color:#fff;border-color:#16a34a;}
+/* 右上角放大镜：只有点它才放大；左下角圆序号不参与点击 */
+[data-pg-spreadcell] u[data-pg-zoombtn]{position:absolute;right:5px;top:5px;z-index:3;width:21px;height:21px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-style:normal;text-decoration:none;background:rgba(8,12,18,.72);color:#fff;border:1px solid rgba(255,255,255,.22);cursor:zoom-in;box-shadow:0 1px 4px rgba(0,0,0,.35);}
+[data-pg-spreadcell] u[data-pg-zoombtn]:hover{background:#38bdf8;border-color:#38bdf8;}
+[data-pg-theme="light"] [data-pg-spreadcell] u[data-pg-zoombtn]{background:rgba(255,255,255,.94);color:#101418;border-color:rgba(0,0,0,.16);}
+/* 右下角选中的对勾 */
+[data-pg-spreadcell] s[data-pg-picked]{position:absolute;right:5px;bottom:5px;top:auto;z-index:3;width:21px;height:21px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:900;text-decoration:none;background:#22c55e;color:#fff;border:1px solid #16a34a;box-shadow:0 1px 4px rgba(0,0,0,.35);}
 [data-pg-spreadcell] s{position:absolute;right:5px;top:5px;z-index:2;width:17px;height:17px;border-radius:50%;border:1.5px solid rgba(255,255,255,.65);background:rgba(0,0,0,.42);display:grid;place-items:center;font-size:10px;font-weight:900;color:#fff;text-decoration:none;pointer-events:none;}
 [data-pg-spreadcell][data-on]{border-color:#38bdf8;box-shadow:0 0 0 1px rgba(56,189,248,.38),0 6px 18px rgba(14,116,144,.35);}
 [data-pg-spreadcell][data-on] s{background:#38bdf8;border-color:#38bdf8;color:#062033;}
@@ -2594,6 +2608,7 @@ a[data-pg-btn]{text-decoration:none;display:inline-flex;align-items:center;}
 [data-pg-spreadcell][data-loaded="0"] i{position:static;background:none;color:var(--pg-fg2);font-size:11px;padding:0;}
 [data-pg-spreadcell][data-loaded="0"] em{font-style:normal;font-size:10px;color:#64748b;letter-spacing:.08em;}
 [data-pg-spreadnote]{margin-top:10px;padding:8px 12px;border-radius:8px;background:rgba(14,116,144,.14);border:1px solid rgba(56,189,248,.22);font-size:12px;line-height:1.65;color:#bae6fd;}
+[data-pg-caphint]{margin-top:5px;font-size:11px;line-height:1.6;color:var(--pg-fg3);}
 [data-pg-spreadfoot]{position:relative;display:flex;flex-direction:column;gap:8px;padding:9px 20px 10px;box-sizing:border-box;background:rgba(10,15,23,.985);border-top:1px solid rgba(148,163,184,.22);flex-shrink:0;}
 [data-pg-spreadactions]{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;width:100%;}
 [data-pg-spreadbottom]{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;width:100%;padding-right:238px;box-sizing:border-box;}
@@ -3752,7 +3767,15 @@ a[data-pg-bgcredit]:hover{color:#2563eb;text-decoration:underline;}
 [data-pg-theme="dark"] [data-pg-lkbubble="ai"]{background:#111c2f;color:#e9eef9;border-color:rgba(148,163,184,.28);}
 [data-pg-lkbubble="bad"]{background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;}
 [data-pg-theme="dark"] [data-pg-lkbubble="bad"]{background:rgba(127,29,29,.42);color:#fecaca;border-color:rgba(248,113,113,.45);}
-[data-pg-lkhello]{font-size:13px;line-height:1.85;color:#334155;background:#ffffff;border:1px dashed #94a3b8;border-radius:12px;padding:12px 14px;}
+[data-pg-lkhello]{position:relative;font-size:13px;line-height:1.85;color:#334155;background:#ffffff;border:1px dashed #94a3b8;border-radius:12px;padding:12px 14px 12px 44px;}
+[data-pg-lkhello]:not([data-closed]) [data-pg-lkhellotog]{left:7px;top:7px;}
+[data-pg-lkhello][data-closed]{display:flex;align-self:flex-start;width:auto;max-width:none;padding:0;margin:-13px 0 0 -15px;border:0;border-radius:0;background:transparent;line-height:1;}
+[data-pg-lkhellotog]{position:absolute;width:26px;height:26px;display:flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:8px;background:transparent;color:#475569;font-size:15px;line-height:1;cursor:pointer;}
+[data-pg-lkhello][data-closed] [data-pg-lkhellotog]{position:static;width:30px;height:30px;border:0;border-radius:9px;background:transparent;color:#475569;font-size:19px;}
+[data-pg-lkhellotog]:hover{background:rgba(148,163,184,.18);color:#0f172a;}
+[data-pg-theme="dark"] [data-pg-lkhellotog]{color:#94a3b8;}
+[data-pg-theme="dark"] [data-pg-lkhello][data-closed] [data-pg-lkhellotog]{background:transparent;border-color:transparent;color:#cbd5e1;}
+[data-pg-theme="dark"] [data-pg-lkhellotog]:hover{background:rgba(148,163,184,.16);color:#e9eef9;}
 [data-pg-theme="dark"] [data-pg-lkhello]{color:#cbd5e1;background:#0e1728;border-color:rgba(148,163,184,.42);}
 [data-pg-lkhelloline]{margin-top:6px;font-size:12.5px;line-height:1.8;color:#475569;}
 [data-pg-theme="dark"] [data-pg-lkhelloline]{color:#a9b8cc;}
@@ -3774,9 +3797,9 @@ a[data-pg-bgcredit]:hover{color:#2563eb;text-decoration:underline;}
 [data-pg-theme="dark"] [data-pg-lkworknone]{color:rgba(148,163,184,.75);}
 [data-pg-theme="dark"] [data-pg-lkimgph]{color:rgba(148,163,184,.85);}
 [data-pg-theme="dark"] [data-pg-lkimgs] img{border-color:rgba(148,163,184,.4);}
-[data-pg-lkres]{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;padding:12px 16px;border-top:1px solid #e2e8f0;background:#f1f5f9;flex:1 1 auto;min-height:0;overflow:auto;}
+[data-pg-lkres]{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;padding:10px 12px;margin:0 12px 10px;align-self:flex-start;width:fit-content;max-width:calc(100% - 24px);border:1px solid #dbe3ec;border-radius:14px;background:rgba(255,255,255,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 28px rgba(15,23,42,.10);flex:0 1 auto;max-height:46vh;min-height:0;overflow:auto;}
 /* 有结果时聊天记录让位：收成一条可滚的窄带，把高度全给作品大图与操作区 */
-[data-pg-lkpanel][data-pg-lkhasres] [data-pg-lkchat]{flex:0 1 auto;max-height:22vh;min-height:0;}
+[data-pg-lkpanel][data-pg-lkhasres] [data-pg-lkchat]{flex:1 1 auto;max-height:none;min-height:120px;}
 [data-pg-lkres] img{background:transparent;padding:0;margin:0;}
 [data-pg-lookupsheet] input[data-pg-in],[data-pg-lookupsheet] select,[data-pg-lookupsheet] textarea{background:#ffffff !important;color:#0f172a !important;border-color:#cbd5e1 !important;}
 [data-pg-lookupsheet] select option{background:#ffffff;color:#0f172a;}
@@ -3784,9 +3807,9 @@ a[data-pg-bgcredit]:hover{color:#2563eb;text-decoration:underline;}
 [data-pg-lookupsheet][data-pg-theme="dark"] input[data-pg-in],[data-pg-lookupsheet][data-pg-theme="dark"] select,[data-pg-lookupsheet][data-pg-theme="dark"] textarea{background:#111c2f !important;color:#e9eef9 !important;border-color:rgba(148,163,184,.34) !important;}
 [data-pg-lookupsheet][data-pg-theme="dark"] select option{background:#111c2f;color:#e9eef9;}
 [data-pg-lookupsheet][data-pg-theme="dark"] input[data-pg-in]::placeholder{color:#7c8aa0;}
-[data-pg-theme="dark"] [data-pg-lkres]{background:#0a1424;border-color:rgba(148,163,184,.24);}
+[data-pg-theme="dark"] [data-pg-lkres]{background:rgba(9,15,27,.74);border-color:rgba(148,163,184,.26);box-shadow:0 10px 28px rgba(0,0,0,.38);}
 [data-pg-lkbig]{flex:0 0 auto;}
-[data-pg-lkbig] img{display:block;max-width:min(48vw,780px);max-height:min(58vh,620px);width:auto;height:auto;object-fit:contain;border-radius:10px;background:transparent;box-shadow:0 6px 22px rgba(15,23,42,.16);}
+[data-pg-lkbig] img{display:block;max-width:min(30vw,440px);max-height:min(34vh,360px);width:auto;height:auto;object-fit:contain;border-radius:10px;background:transparent;box-shadow:0 6px 22px rgba(15,23,42,.16);}
 [data-pg-lkbig] img[data-gapfix]{display:block;vertical-align:top;}
 [data-pg-lkinfo]{flex:1 1 300px;min-width:260px;display:flex;flex-direction:column;gap:6px;}
 [data-pg-lkname]{font-size:15px;font-weight:900;line-height:1.5;}
@@ -5415,20 +5438,26 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
             key: i, type: 'button',
             'data-pg-spreadcell': '', 'data-loaded': loaded ? '' : '0',
             'data-on': sel.has(i) ? '' : undefined,
-            'data-multi': multi ? '' : undefined,
-            title: loaded ? (multi ? (sel.has(i) ? '取消选择第 ' + (i + 1) + ' 张' : '选中第 ' + (i + 1) + ' 张') : '放大查看第 ' + (i + 1) + ' 张') : '第 ' + (i + 1) + ' 张还没加载，点击补全',
+            'data-multi': '',
+            title: loaded ? (sel.has(i) ? '取消选择第 ' + (i + 1) + ' 张' : '选中第 ' + (i + 1) + ' 张（右上角 🔍 放大）') : '第 ' + (i + 1) + ' 张还没加载，点击补全',
             disabled,
-            onClick: () => { if (!loaded) { onNeedMore?.(i + 1); return } if (multi) onToggle(i); else onZoom?.(i) },
+            /* 点图＝选中／取消（跟手机相册一样），放大只认右上角那个 🔍 */
+            onClick: () => { if (!loaded) { onNeedMore?.(i + 1); return } onToggle?.(i) },
             onContextMenu: (e) => { e.preventDefault(); e.stopPropagation(); if (!loaded) { onNeedMore?.(i + 1); return } onZoom?.(i) },
           }, loaded
             ? [
               h('img', { src: srcAt(i), loading: 'lazy', alt: '', draggable: false, onError: (e) => { e.currentTarget.style.opacity = '.15' } }),
-              h('i', {}, '第 ' + (i + 1) + ' 张'),
-              multi ? h('s', {}, sel.has(i) ? '✓' : '') : null,
+              h('i', { 'data-pg-pageno': '' }, String(i + 1)),
+              h('u', {
+                'data-pg-zoombtn': '', title: '放大查看第 ' + (i + 1) + ' 张',
+                onClick: (e) => { e.preventDefault(); e.stopPropagation(); onZoom?.(i) },
+                onContextMenu: (e) => { e.preventDefault(); e.stopPropagation(); onZoom?.(i) },
+              }, '🔍'),
+              sel.has(i) ? h('s', { 'data-pg-picked': '' }, '✓') : null,
             ]
             : [
               h('b', {}, '＋'),
-              h('i', {}, '第 ' + (i + 1) + ' 张'),
+              h('i', { 'data-pg-pageno': '' }, String(i + 1)),
               h('em', {}, '未加载'),
             ])
         }))
@@ -5448,16 +5477,17 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
             h('h2', {}, item.title || item.id),
             h('div', { 'data-pg-spreadmeta': '' },
               `共 ${total} 张 · 预览用缩略图` + (cap >= total ? '（已就绪）' : `（已取前 ${cap} 张）`)
-              + (multi ? ` · 已选 ${selected.size} 张` : ' · 点缩略图放大，右键也能放大'))
+              + (multi ? ` · 已选 ${selected.size} 张，点图可取消` : ' · 点图选中，右上角 🔍 放大'))
             , saved > 0 ? h('div', { 'data-pg-spreadlocal': '' }, saved >= total
               ? '这件作品已在本地，下面看的就是本地原图'
               : `这件作品有 ${saved} 张已在本地（那几张是原图），其余 ${total - saved} 张只有缩略图`) : null)),
+          h('button', { 'data-pg-btn': '', 'data-pg-spreadclose': '', title: '关闭（Esc）', onClick: onClose }, '关闭')),
 
         h('div', { 'data-pg-spreadbody': '' },
           h(SpreadGrid, {
             total, cap, selected, multi,
             srcAt: (i) => `${BASE}/preview?round=${enc(item.round)}&id=${enc(item.id)}&page=${i}`,
-            onToggle, onZoom, onNeedMore, disabled: Boolean(busy),
+            onToggle: (i) => { if (!multi) onMulti?.(); onToggle?.(i) }, onZoom, onNeedMore, disabled: Boolean(busy),
           }),
           cap < total
             ? h('div', { 'data-pg-spreadnote': '' }, `预览都是缩略图，为了先保证速度只先取了前 ${cap} 张；点没亮的格子会立刻把那一张取回来。原图要等你点下载才去取。`)
@@ -5478,7 +5508,6 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
               h('option', { value: 'rar' }, 'RAR')),
             h('button', { 'data-pg-btn': '', onClick: () => onArchive(chosen, fmt), disabled: !can, title: '先下载选中的原图，再把它们打包' }, running ? `压缩中 ${pct}%` : '压缩下载'),
             h('button', { 'data-pg-btn': '', 'data-primary': '', onClick: () => onDownload(chosen), disabled: !can }, running ? `下载中 ${pct}%` : (multi ? `下载选中 ${chosen.length} 张的原图` : `下载全部 ${total} 张的原图`)),
-            h('button', { 'data-pg-btn': '', onClick: onClose }, '关闭')),
           running ? h('div', { 'data-pg-spreadbar': '' }, h('i', { style: { width: pct + '%' } })) : null))
     }
 
@@ -6148,7 +6177,7 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
                       h('button', { onClick: () => { setFolderMenu(false); batchFolder('tag') } }, '添加到标签')) : null),
                   h('button', { 'data-pg-btn': '', disabled: !picked.size || busy === 'social', onClick: () => batchSocial(0) }, busy === 'social' ? '处理中…' : '点赞+公开收藏'),
                   h('button', { 'data-pg-btn': '', disabled: !picked.size || busy === 'social', onClick: () => batchSocial(1) }, busy === 'social' ? '处理中…' : '点赞+私密收藏'),
-                  h('button', { 'data-pg-btn': '', onClick: async () => { try { await api('/open', { what: 'round', round }) } catch (e) { say(String(e?.message ?? e), 'warn') } } }, '浏览器打开本轮'))),
+                  String(d.page || '').trim() ? h('button', { 'data-pg-btn': '', title: d.page, onClick: async () => { try { await api('/open', { what: 'round', round }) } catch (e) { say(String(e?.message ?? e), 'warn') } } }, '浏览器打开本轮') : null)),
               h('div', { 'data-pg-stats': '' },
                 h('span', {}, h('b', {}, liveItems.length || d.count), ' 张'),
                 h('span', {}, h('b', {}, doneN), ' 张已评分'),
@@ -6185,13 +6214,13 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
                   it.ugoira ? h('span', { 'data-pg-ugoira': '', style: { position: 'absolute', left: '8px', top: it.ai ? (String(it.rating).toLowerCase() === 'r18' ? '52px' : '28px') : (String(it.rating).toLowerCase() === 'r18' ? '28px' : '8px') } }, '动图') : null,
                   it.isHeader ? h('span', { 'data-pg-badge': '', style: { top: '6px', right: '6px', left: 'auto', bottom: 'auto', background: 'rgba(59,130,246,.85)' } }, '头图') : null,
                   pagesBadge(pages(it), Number(it.savedPages) || (it.status === 'saved' ? pages(it) : 0)),
-                  (it.userScore === null || it.userScore === undefined || it.userScore === '')
-                    ? h('span', { 'data-pg-workscore': '', 'data-none': '', title: '这件还没打分' }, '未评分')
-                    : h('span', { 'data-pg-workscore': '', title: '当前分数' }, String(it.userScore) + ' 分'),
                   job && job.state === 'run' ? h('div', { 'data-pg-dlbar': '' }, h('i', { style: { width: pct + '%' } })) : null),
                 h('div', { className: 'wbody', onClick: (e) => { if (e.target.closest('button,select,input,a,textarea')) return; e.stopPropagation(); toggle(it.id) } },
                   h('div', { className: 'wt' }, it.title),
                   h('div', { className: 'wn' }, `${it.artist} · #${it.id} · ${it.kind} · 收藏 ${it.bookmarks ?? 0}`),
+                  (it.userScore === null || it.userScore === undefined || it.userScore === '')
+                    ? h('span', { 'data-pg-workscore': '', 'data-none': '', 'data-in-info': '', title: '这件还没打分' }, '未评分')
+                    : h('span', { 'data-pg-workscore': '', 'data-in-info': '', title: '当前分数' }, String(it.userScore) + ' 分'),
                   it.why ? h('div', { className: 'why' }, it.why) : null,
                   null,
                   h('div', { className: 'ctl' },
@@ -6282,7 +6311,7 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
           footer: light.total > light.cap
             ? h('div', { style: { textAlign: 'center', marginTop: '-2px' } },
               h('button', { 'data-pg-btn': '', onClick: (e) => { e.stopPropagation(); setLight((v) => v ? { ...v, cap: v.total } : v); setSpread((v) => v ? { ...v, cap: v.total } : v); say(`已补全后面的缩略图，可以继续往后翻（共 ${light.total} 张）`, 'good') } },
-                `实际共 ${light.total} 张，已加载前 ${light.cap} 张 · 补全后面的缩略图`))
+                `实际共 ${light.total} 张，已加载前 ${light.cap} 张 · 补全后面的缩略图（默认张数可在「设置 → 下载相关」里调）`))
             : null,
           onCopy: async (url) => {
             try {
@@ -6631,7 +6660,7 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
       const [cfg, setCfg] = React.useState(null)
       const [dest, setDest] = React.useState('')
       const [sel, setSel] = React.useState([])
-      const [multi, setMulti] = React.useState(false)
+      const [multi, setMulti] = React.useState(true)
       const [fmt, setFmt] = React.useState('7z')
       const [zoom, setZoom] = React.useState(null)
       const [busy, setBusy] = React.useState('')
@@ -6692,12 +6721,13 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
         h('div', { 'data-pg-spreadhead': '' },
           h('div', { style: { minWidth: 0 } },
             h('h2', {}, `多图平铺下载 · ${work.title || work.name}`),
-            h('div', { 'data-pg-spreadmeta': '' }, `共 ${files.length} 张 · 已选 ${sel.length} 张 · 单张上限 ${cfg?.maxImageMB || 50}MB（超过 / GIF 不保存）` + (multi ? '' : ' · 点缩略图放大，右键也能放大')))),
+            h('div', { 'data-pg-spreadmeta': '' }, `共 ${files.length} 张 · 已选 ${sel.length} 张 · 单张上限 ${cfg?.maxImageMB || 50}MB（超过 / GIF 不保存）` + ' · 点图选中，右上角 🔍 放大')),
+          h('button', { 'data-pg-btn': '', 'data-pg-spreadclose': '', title: '关闭（Esc）', onClick: onClose }, '关闭')),
         h('div', { 'data-pg-spreadbody': '' },
           h(SpreadGrid, {
             total: files.length, cap: files.length,
             srcAt: (i) => `${BASE}/lib-file?name=${enc(work.name)}&file=${enc(files[i])}&w=900`,
-            selected: selIdx, multi,
+            selected: selIdx, multi: true,
             onToggle: (i) => toggle(files[i]),
             onZoom: (i) => setZoom(i),
             onNeedMore: null,
@@ -6719,12 +6749,11 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
             h('button', { 'data-pg-btn': '', 'data-mini': '', onClick: () => { setMulti(true); setSel(files) }, disabled: !!busy }, '全选'),
             h('button', { 'data-pg-btn': '', 'data-mini': '', onClick: () => setSel([]), disabled: !!busy }, '清空')),
           h('div', { 'data-pg-spreadbottom': '' },
-            h('span', { 'data-pg-spreadsel': '' }, multi ? `已选 ${sel.length} / ${files.length} 张` : `将下载全部 ${files.length} 张`),
+            h('span', { 'data-pg-spreadsel': '' }, sel.length ? `已选 ${sel.length} / ${files.length} 张` : `没选＝下载全部 ${files.length} 张`),
             h('select', { 'data-pg-select': '', value: fmt, onChange: (e) => setFmt(e.target.value), disabled: !!busy, title: '压缩下载的格式' },
               h('option', { value: '7z' }, '7Z'), h('option', { value: 'zip' }, 'ZIP'), h('option', { value: 'rar' }, 'RAR')),
             h('button', { 'data-pg-btn': '', onClick: () => doSave(false, true), disabled: !!busy }, busy === 'archive' ? '打包中…' : '压缩下载'),
-            h('button', { 'data-pg-btn': '', 'data-primary': '', onClick: () => doSave(false, false), disabled: !!busy || (multi && !sel.length) }, busy === 'save' ? '保存中…' : (multi ? `下载选中的 ${sel.length} 张` : `下载全部 ${files.length} 张`)),
-            h('button', { 'data-pg-btn': '', onClick: onClose }, '关闭'))),
+            h('button', { 'data-pg-btn': '', 'data-primary': '', onClick: () => doSave(false, false), disabled: !!busy }, busy === 'save' ? '保存中…' : (sel.length ? `下载选中的 ${sel.length} 张` : `下载全部 ${files.length} 张`)))),
         zoom !== null ? h(Lightbox, {
           src: `${BASE}/lib-file?name=${enc(work.name)}&file=${enc(files[zoom])}`,
           title: `${work.title || work.name}（${zoom + 1}/${files.length}）`,
@@ -7100,7 +7129,7 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
               h('button', { 'data-pg-btn': '', 'data-primary': '', disabled: busy, onClick: save }, busy ? '保存中…' : '保存')))))
     }
 
-    function WorkDetail2({ work, allTags = [], autoTags = [], manualTags = [], group = null, onClose, onChanged, say, onLocate = null, onStep = null }) {
+    function WorkDetail2({ work, allTags = [], autoTags = [], manualTags = [], group = null, onClose, onChanged, onEdited = null, say, onLocate = null, onStep = null }) {
   const [targetTags, setTargetTags] = React.useState([])
   React.useEffect(() => { api('/tags/dynamic').then((r) => setTargetTags(Array.isArray(r?.targetTags) ? r.targetTags : [])).catch(() => {}) }, [])
       const [w, setW] = React.useState(work)
@@ -7123,6 +7152,21 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
       const [busy, setBusy] = React.useState('')
   const [editsW, setEdits] = React.useState({ rm: Array.isArray(work.tagRm) ? work.tagRm.slice() : [], add: Array.isArray(work.tagAdd) ? work.tagAdd.slice() : [] })
   React.useEffect(() => { setEdits({ rm: Array.isArray(work.tagRm) ? work.tagRm.slice() : [], add: Array.isArray(work.tagAdd) ? work.tagAdd.slice() : [] }) }, [work.name])
+  /* 标签一改就通知父层：卡片分类、AI 角标、分级、排序立刻跟着变，不必等 /library 重新扫一遍
+     （那份响应几十万字符，主人感觉到的「延迟很高」就出在这里）。初次挂载不算改动。 */
+  const editSigRef = React.useRef('')
+  const vtSigRef = React.useRef('')
+  React.useEffect(() => {
+    const sig = (o) => JSON.stringify([...(o.rm || [])].slice().sort()) + '|' + JSON.stringify([...(o.add || [])].slice().sort())
+    const now = sig(editsW)
+    if (!editSigRef.current) editSigRef.current = now
+    const vtNow = JSON.stringify((w && w.virtualTags) || [])
+    if (!vtSigRef.current) vtSigRef.current = vtNow
+    if (now === editSigRef.current && vtNow === vtSigRef.current) return
+    editSigRef.current = now
+    vtSigRef.current = vtNow
+    try { onEdited && onEdited({ rm: editsW.rm || [], add: editsW.add || [], virtualTags: (w && w.virtualTags) || [] }) } catch { /* ignore */ }
+  }, [editsW, w && w.virtualTags])
   const [tagMenu, setTagMenu] = React.useState(null)
   React.useEffect(() => {
     if (!tagMenu) return
@@ -7542,6 +7586,7 @@ function RoundCover({ roundId, id, title, artist, ugoira }) {
                   })()),
                   h('div', { 'data-pg-row': '', style: { marginTop: '8px' } },
                     h('input', { 'data-pg-input': '', value: tags, onChange: (e) => setTags(e.target.value), placeholder: '手动输入自定义标签（顿号分隔），回车保存', onKeyDown: (e) => { if (e.key === 'Enter') saveTags() } }),
+                    h('button', { 'data-pg-btn': '', 'data-primary': '', disabled: busy === 'tags', onClick: () => saveTags() }, busy === 'tags' ? '应用中…' : '确认应用'),
                     h('button', { 'data-pg-btn': '', disabled: busy === 'tags', onClick: newTag }, '＋ 新建标签到本作品'))),
                 h('div', { className: 'box' },
                   h('div', { 'data-pg-note': '' }, '操作'),
@@ -7761,6 +7806,8 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
         finally { setRepairBusy(false) }
       }
   const pureBaseRef = React.useRef(0)
+  /* 「到底自动翻页」的冷却：放在 ref 里，翻页后 effect 重订阅也不会被重置（注意别叫 flipRef，那个名字被拖动快照占了） */
+  const libFlipRef = React.useRef({ lock: 0 })
   const [sideFold, setSideFold] = React.useState(() => { try { return JSON.parse(localStorage.getItem('pixiv-gallery.sidefold') || '{}') || {} } catch { return {} } })
   const toggleFold = (k) => setSideFold((old) => { const next = { ...(old || {}), [k]: !(old || {})[k] }; try { localStorage.setItem('pixiv-gallery.sidefold', JSON.stringify(next)) } catch { /* ignore */ } return next })
   /* 自适应分页：一页塞满可视区域，并限制在 12–36；量不到时退回 12 */
@@ -8061,6 +8108,46 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
         if (raw === null || raw === undefined || raw === '' || !Number.isFinite(Number(raw))) return null
         return Number(raw)
       }
+      /* 标签改完立刻改本地这份作品：卡片分类、AI 角标、分级、排序马上跟着变，
+         不用等 /library 重新扫一遍（那份响应几十万字符，之前那点延迟就出在这里）。 */
+      const patchWorkEdit = React.useCallback((patch) => {
+        try {
+          setLib((cur) => {
+            if (!cur || !Array.isArray(cur.works)) return cur
+            const lc = (t) => String(t || '').trim().toLowerCase()
+            const isAi = (t) => /^(ai|ai生成|ai作画|生成ai|aiイラスト|ai-generated|ai生成作品)$/i.test(String(t || '').trim())
+            const rm = new Set((patch.rm || []).map(lc).filter(Boolean))
+            const add = (patch.add || []).map((t) => String(t || '').trim()).filter(Boolean).filter((t) => !rm.has(lc(t)))
+            const works = cur.works.map((x) => {
+              const same = (sel && (String(x.id || '') === String(sel.id || '') || x.name === sel.name)) || false
+              if (!same) return x
+              const base = [...(x.tags || []), ...(x.tagKeys || []), ...(Array.isArray(patch.virtualTags) && patch.virtualTags.length ? patch.virtualTags : (x.virtualTags || []))]
+              const tags = [...new Set([...base.filter((t) => !rm.has(lc(t))), ...add])]
+              const hasAi = tags.some(isAi)
+              /* 只是打开卡片、标签没真变，就什么都不动（尤其不能刷加入时间，否则一打开就跳到最前） */
+              const sigOf = (arr) => [...new Set((arr || []).map(lc))].sort().join('\u0001')
+              if (sigOf(tags) === sigOf(x.tags) && !(patch.add || []).length && !(patch.rm || []).length) return x
+              let g = String(x.restrict || '').toLowerCase()
+              if (rm.has('r-18g')) g = g === 'r18g' ? '' : g
+              if (rm.has('r-18') && g !== 'r18g') g = ''
+              if (add.some((t) => lc(t) === 'r-18g')) g = 'r18g'
+              else if (add.some((t) => lc(t) === 'r-18') && g !== 'r18g') g = 'r18'
+              return {
+                ...x,
+                tags,
+                tagRm: patch.rm || [],
+                tagAdd: add,
+                virtualTags: Array.isArray(patch.virtualTags) && patch.virtualTags.length ? patch.virtualTags : x.virtualTags,
+                ai: hasAi || Boolean(x.aiMarked),
+                aiGenerated: hasAi ? true : (rm.has('ai') || [...rm].some((t) => /^(ai生成|ai作画|生成ai)$/.test(t)) ? false : x.aiGenerated),
+                restrict: g,
+                addedAt: cur.tagBumpNew === false ? x.addedAt : new Date().toISOString(),
+              }
+            })
+            return { ...cur, works }
+          })
+        } catch { /* ignore */ }
+      }, [sel])
       const works = (lib?.works || []).filter((w) => {
         if (kind === 'collection') return (current?.works || []).includes(w.name)
         if (kind === 'tag') return [(w.listTags || []), (w.tags || [])].some((arr) => arr.some((n) => normTagKey(n) === normTagKey(name)))
@@ -9229,7 +9316,7 @@ function LibraryView2({ say, onCount, onChanged, focusWorkId = null }) {
           onClick: () => { pgScrollMainToTop() },
         }, '↑') : null,
         dropFx ? h('div', { 'data-pg-dropfx': '' }, dropFx.text) : null,
-        sel ? h(WorkDetail2, { work: sel, allTags: (lib?.followedTags || lib?.favoriteTags || []), autoTags: (lib?.autoFavoriteTags || []), manualTags: (lib?.manualFavoriteTags || []), group: (kind === 'collection' || kind === 'tag') && name ? { kind, name } : null, onClose: () => setSel(null), onChanged: load, say, onLocate: locateWork, key: 'wd:' + sel.name,
+        sel ? h(WorkDetail2, { work: sel, allTags: (lib?.followedTags || lib?.favoriteTags || []), autoTags: (lib?.autoFavoriteTags || []), manualTags: (lib?.manualFavoriteTags || []), group: (kind === 'collection' || kind === 'tag') && name ? { kind, name } : null, onClose: () => setSel(null), onChanged: load, onEdited: patchWorkEdit, say, onLocate: locateWork, key: 'wd:' + sel.name,
           onStep: (dir) => {
             const i = works.findIndex((x) => x.name === sel.name)
             if (i < 0) return
@@ -10571,6 +10658,8 @@ function LookupSheet({ onClose, say, theme = '' }) {
   const [where, setWhere] = React.useState({})
   /* 聊天框背景：每次打开随机挑一张内置图；设成指定/自定义就固定下来 */
   const [bgPick, setBgPick] = React.useState(null)
+  /* 开场的说明块可以收成一根箭头，状态记在本机 */
+  const [helloOpen, setHelloOpen] = React.useState(() => { try { return localStorage.getItem('pixiv-gallery.lkhello') !== '0' } catch { return true } })
   /* 窗口尺寸：默认 16:9（宽按视口算），拖动右下角可改，localStorage 记住 */
   /* 面板整体放大：宽度吃满视口，高度也放宽，信息区不再挤成一条缝 */
   const lkFit = () => {
@@ -10989,9 +11078,21 @@ function LookupSheet({ onClose, say, theme = '' }) {
     }, '这个聊天框的机制：历史只把文字和作品编号存在本机（贴进来的图片太大，不存）；查到的那一批作品单独存一份，退出检索再进来还能接着打分、收录，只有整台 DSH 重启才清。历史里的缩略图要等缩略图落到本地之后（也就是下次进来）才会显示。'),
     h('div', { 'data-pg-lkchat': '', ref: listRef },
       msgs.length === 0
-        ? h('div', { 'data-pg-lkhello': '' },
-          h('b', {}, '这里可以问画廊怎么用，也可以粘图进来问。'),
-          h('div', { 'data-pg-lkhelloline': '' }, '比如「跑多轮为什么停在第 3 轮」「F5 是什么」「这张图用什么标签找」；查作品就把 pid 或 pixiv 链接贴进来点「搜索一下」。'))
+        ? h('div', { 'data-pg-lkhello': '', 'data-closed': helloOpen ? undefined : '' },
+          h('button', {
+            'data-pg-lkhellotog': '', type: 'button',
+            title: helloOpen ? '收起这段说明' : '展开这段说明',
+            onClick: () => setHelloOpen((v) => {
+              const nv = !v
+              try { localStorage.setItem('pixiv-gallery.lkhello', nv ? '1' : '0') } catch { /* 存不下就算了 */ }
+              return nv
+            }),
+          }, helloOpen ? '▾' : '▸'),
+          helloOpen
+            ? h('div', { 'data-pg-lkhellobody': '' },
+              h('b', {}, '这里可以问画廊怎么用，也可以粘图进来问。'),
+              h('div', { 'data-pg-lkhelloline': '' }, '比如「跑多轮为什么停在第 3 轮」「F5 是什么」「这张图用什么标签找」；查作品就把 pid 或 pixiv 链接贴进来点「搜索一下」。'))
+            : null)
         : null,
       msgs.map((m, i3) => h('div', { key: 'lk' + i3, 'data-pg-lkrow': m.role === 'user' ? 'me' : 'ai' },
         (m.imgs || []).length
@@ -11639,6 +11740,7 @@ function Settings2({ onClose, onSaved, say, embedded = false, updateIntent = nul
       const [libAnimFx, setLibAnimFx] = React.useState(libFx0.fx)
       const [libBacklight, setLibBacklight] = React.useState(libFx0.bl)
       const [libAnimCount, setLibAnimCount] = React.useState(libFx0.count)
+      const [tagBumpNew, setTagBumpNew] = React.useState(true)
       const [autoSocial, setAutoSocial] = React.useState({ on: true, minScore: 9, restrict: 'auto' })
       const [accMode, setAccMode] = React.useState('instant')
       const [accInterval, setAccInterval] = React.useState(30)
@@ -11778,6 +11880,7 @@ function Settings2({ onClose, onSaved, say, embedded = false, updateIntent = nul
             setLibAnimFx(fx); setLibBacklight(bl); setLibAnimCount(cnt)
             pgLibFx.set({ fx, bl, count: cnt })
           }
+          setTagBumpNew(c.tagBumpNew !== false)
           setPerfectRule({
             on: c.cardRules?.perfect?.on !== false,
             gapMax: Number(c.cardRules?.perfect?.gapMax ?? 1),
@@ -11901,6 +12004,7 @@ function Settings2({ onClose, onSaved, say, embedded = false, updateIntent = nul
         libAnimFx,
         libBacklight,
         libAnimCount: Math.max(0, Math.min(12, Number(libAnimCount) || 0)),
+        tagBumpNew: tagBumpNew !== false,
         algoBoost,
         algoHalfLifeDays: Math.max(30, Math.min(3650, Number(algoHalfLife) || 365)),
         roundScoring,
@@ -13386,6 +13490,10 @@ const presetBox = h('div', { 'data-pg-box': 'preset' },
           h('label', { 'data-pg-check': '' },
             h('input', { type: 'checkbox', checked: !!libBacklight, onChange: (e) => { setLibBacklight(e.target.checked); pgLibFx.set({ bl: e.target.checked }) } }),
             '卡片背光（彩色外发光）'),
+          h('label', { 'data-pg-check': '' },
+            h('input', { type: 'checkbox', checked: tagBumpNew !== false, onChange: (e) => setTagBumpNew(e.target.checked) }),
+            '被自定义标签的作品，排序后作为「新作品」加入作品库'),
+          h('div', { 'data-pg-note2': '' }, '默认勾选。勾着：给作品加/改自定义标签后，它的加入时间刷新成现在，按「加入时间」排序时排到最前；取消勾选就沿用原来的加入时间。'),
           h('div', { 'data-pg-row2': '' },
             field('当前页面同时播放的动图数量',
               h('input', { 'data-pg-input': '', type: 'number', min: 0, max: 12, step: 1, value: libAnimCount, onChange: (e) => { const v = Math.max(0, Math.min(12, Number(e.target.value) || 0)); setLibAnimCount(v); pgLibFx.set({ count: v }) } }),

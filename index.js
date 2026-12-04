@@ -189,7 +189,7 @@ const MAX_BODY = 1024 * 1024
 const PLUGIN_DIR = dirname(fileURLToPath(import.meta.url))
 const WORK_CONCURRENCY = Math.max(1, Number(process.env.PIXIV_GALLERY_WORK_CONCURRENCY) || 3)
 
-const GALLERY_VERSION = '1.7.8'
+const GALLERY_VERSION = '1.7.9'
 const GALLERY_REPO = 'https://github.com/splanternQAQ/dsh-pixiv-Kindred-Gallery'
 /* 本次 DSH 启动的身份：前端拿它判断「检索对话要不要清」（换进程＝算一次新的 DSH） */
 const BOOT_ID = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7)
@@ -543,6 +543,9 @@ const reRenderRound = async (round) => {
       const modPath = pathToFileURL(join(scrollDir, 'lib', 'picks.mjs')).href
       const mod = await import(modPath)
       const cfg = readJson(join(pixiv, 'config.json'), {})
+      // 只重画「已经存在」的那张网页：快跑轮次本来就没有网页，别在移卡/删作品时给它补出一个新文件
+      const pagePath = join(picksRootOf(pixiv), String(round).replace(/\.html?$/i, '') + '.html')
+      if (!existsSync(pagePath)) return false
       mod.writeRoundPage({ cfg, home: pixiv, roundId: round })
       return true
     } catch (e) {
@@ -2308,6 +2311,30 @@ const applyGradeEdits = (w) => {
   return w
 }
 
+/** 手动加/移的标签要真的并进作品自己的 tags：标签分组计数、命中数、AI 角标、统计都读 tags，
+    只把 tagRm/tagAdd 放在旁边，它们就永远停在「入库那一刻」的状态。 */
+const isAiTagNameOf = (x) => /^(ai|ai生成|ai作画|生成ai|aiイラスト|ai-generated|ai生成作品)$/i.test(String(x || '').trim())
+const applyTagEdits = (w) => {
+  if (!w) return w
+  const lc = (x) => String(x || '').trim().toLowerCase()
+  const rm = new Set((Array.isArray(w.tagRm) ? w.tagRm : []).map(lc).filter(Boolean))
+  const add = (Array.isArray(w.tagAdd) ? w.tagAdd : []).map((x) => String(x || '').trim()).filter(Boolean).filter((x) => !rm.has(lc(x)))
+  if (rm.size) {
+    for (const k of ['tags', 'tagKeys', 'virtualTags']) {
+      if (Array.isArray(w[k])) w[k] = w[k].filter((t) => !rm.has(lc(t)))
+    }
+  }
+  if (add.length) {
+    w.tags = [...new Set([...(Array.isArray(w.tags) ? w.tags : []), ...add])]
+    w.tagKeys = [...new Set([...(Array.isArray(w.tagKeys) ? w.tagKeys : []), ...add])]
+  }
+  const hasAi = (Array.isArray(w.tags) ? w.tags : []).some(isAiTagNameOf) || (Array.isArray(w.tagKeys) ? w.tagKeys : []).some(isAiTagNameOf)
+  if (hasAi) w.aiGenerated = true
+  else if ([...rm].some((t) => isAiTagNameOf(t))) w.aiGenerated = false
+  w.ai = Boolean(hasAi || w.aiMarked || w.aiGenerated)
+  return w
+}
+
 const normalizeFavoriteTags = (st) => {
   const norm = (t) => {
     const n = String(t || '').trim()
@@ -3675,6 +3702,7 @@ function maybeQueueQuickDownload(id, score) {
           state.config.autoDownloadMinScore = Math.max(0, Math.min(10, bodyInt(body.autoDownloadMinScore, 9)))
         }
         /* 优化算法提升：BM25 排序与本地小模型润色，都是可选开关 */
+        if (typeof body.tagBumpNew === 'boolean') state.config.tagBumpNew = body.tagBumpNew
         if (typeof body.libAnimFx === 'boolean') state.config.libAnimFx = body.libAnimFx
         if (typeof body.libBacklight === 'boolean') state.config.libBacklight = body.libBacklight
         if (body.libAnimCount !== undefined) state.config.libAnimCount = Math.max(0, Math.min(12, bodyInt(body.libAnimCount, 3)))
@@ -4866,9 +4894,9 @@ function maybeQueueQuickDownload(id, score) {
         const put = (arr) => { if (!has(arr)) arr.push(tag) }
         const drop = (arr) => arr.filter((x) => String(x).toLowerCase() !== tag.toLowerCase())
         const clearTag = String(body?.clearTag || '').trim().slice(0, 80)
-        if (action === 'rm') put(rec.rm)
+        if (action === 'rm') { put(rec.rm); rec.add = drop(rec.add) }
         else if (action === 'unrm') rec.rm = drop(rec.rm)
-        else if (action === 'add') put(rec.add)
+        else if (action === 'add') { put(rec.add); rec.rm = drop(rec.rm) }
         else if (action === 'unadd') rec.add = drop(rec.add)
         else return bad(400, 'action 只能是 rm/unrm/add/unadd')
         // R-18 / R-18G 互斥：给一枚打上时必须把另一枚记为移除，否则两份记录会同时成立
@@ -4879,6 +4907,11 @@ function maybeQueueQuickDownload(id, score) {
           void cl
         }
         st.tagEdits[key] = rec
+        if ((action === 'add' || action === 'rm') && name && st?.config?.tagBumpNew !== false) {
+          const box = st.libraryAdded && st.libraryAdded[name]
+          if (box && typeof box === 'object') st.libraryAdded[name] = { ...box, at: new Date().toISOString(), tagBumped: true }
+        }
+        try { resetLibAll() } catch { /* ignore */ }
         save()
         return ok({ key, rm: rec.rm, add: rec.add })
       },
@@ -4984,7 +5017,12 @@ function maybeQueueQuickDownload(id, score) {
           return n
         }
         const state = load()
-        const works = listLibraryCached(pixiv, state, { extraRoot: join(home, 'Download') }).works || []
+        /* 统计看「现在」的标签：元数据 + 手改（tagAdd/tagRm）+ 分级/AI 标记，缺一样就会出现
+           「卡片上是 R-18G，统计里 0 件」这种自相矛盾 */
+        const works = (listLibraryCached(pixiv, state, { extraRoot: join(home, 'Download') }).works || []).map((w) => {
+          try { applyWorkMeta(state, w); shareTagEdits(state, w); applyTagEdits(w); applyGradeEdits(w) } catch { /* ignore */ }
+          return w
+        })
         const rounds = (() => { try { return listRounds(pixiv, state) } catch { return [] } })()
         /* workMeta 是唯一「评过分就一直留着」的标签底账：轮次会被清空、作品库只收下载过的、评分记录本身不带标签。
            R-18G / AI 这类冷门标签几乎只在这里有，不读它统计永远是 0 */
@@ -4992,6 +5030,26 @@ function maybeQueueQuickDownload(id, score) {
           const m = (state.workMeta || {})[String(id)]
           return (m && Array.isArray(m.tags)) ? m.tags : []
         }
+        /* 一件作品「现在」的标签：元数据 + 虚拟标签 + 手动加/移除 + 分级与 AI 标记。
+           统计一律走这份，不再用入库那一刻的快照 —— 改了标签立刻就该算进新分类。 */
+        const liveTagsOf = (w) => {
+          const it = tagEditsOf(state, w && w.id)
+          const rmK = new Set((it.rm || []).map(normGradeTag))
+          const base = [
+            ...(Array.isArray(w?.tags) ? w.tags : []),
+            ...(Array.isArray(w?.virtualTags) ? w.virtualTags : []),
+            ...(Array.isArray(w?.tagKeys) ? w.tagKeys : []),
+            ...metaTags(w?.id),
+            ...(it.add || []),
+          ]
+          const out = base.map(norm).filter((t) => t && !rmK.has(normGradeTag(t)))
+          const g = String(w?.restrict || '').toLowerCase()
+          if (g === 'r18g') out.push('R-18G')
+          else if (g === 'r18') out.push('R-18')
+          if (w?.aiGenerated || w?.aiMarked || w?.ai) out.push('AI生成')
+          return [...new Set(out)]
+        }
+        const liveById = new Map(works.map((w) => [String(w.id || ''), liveTagsOf(w)]))
         const tagsById = new Map()
         for (const r of rounds) {
           try {
@@ -5011,7 +5069,8 @@ function maybeQueueQuickDownload(id, score) {
             const sc = Number(rec?.score)
             if (!Number.isFinite(sc)) continue
             const rm = state.removedWorks?.[id]
-            const tags = [...new Set([
+            const live = liveById.get(String(id))
+            const tags = (live && live.length) ? live : [...new Set([
               ...(tagsById.get(String(id)) || []),
               ...((rm && Array.isArray(rm.tags)) ? rm.tags : []),
               ...metaTags(id),
@@ -5024,7 +5083,7 @@ function maybeQueueQuickDownload(id, score) {
         }
         const map = new Map()
         for (const w of works) {
-          const tags = [...new Set([...(Array.isArray(w.tags) ? w.tags : []), ...(Array.isArray(w.virtualTags) ? w.virtualTags : []), ...(Array.isArray(w.tagKeys) ? w.tagKeys : []), ...metaTags(w.id)].map(norm).filter(Boolean))]
+          const tags = liveTagsOf(w)
           for (const name of tags) {
             const row = map.get(name) || { tag: name, works: 0, ratedN: 0, ratedSum: 0 }
             row.works += 1
@@ -6654,6 +6713,7 @@ function maybeQueueQuickDownload(id, score) {
         for (const w of list.works || []) {
           applyWorkMeta(st, w)
           shareTagEdits(st, w)
+          applyTagEdits(w)
           applyGradeEdits(w)
           if (w.id && (missingTitle(w) || st.workMeta?.[String(w.id)]?.aiType === undefined)) miss.push(String(w.id))
           w.dlState = dlStateOf(w, st)
@@ -6713,7 +6773,7 @@ function maybeQueueQuickDownload(id, score) {
           const a = acc[key]
           authorStats[key] = { n: a.n, avg: Math.round((a.sum / a.n) * 10) / 10 }
         }
-        const extra = { followed, followedPrivate, targetTags, authorStats, favoriteTags, autoFavoriteTags: autoFavList(st), manualFavoriteTags: manualFavList(st), order: libOrder }
+        const extra = { followed, followedPrivate, targetTags, authorStats, tagBumpNew: st.config.tagBumpNew !== false, favoriteTags, autoFavoriteTags: autoFavList(st), manualFavoriteTags: manualFavList(st), order: libOrder }
         const netFail = dlNetFail.at ? { at: dlNetFail.at, msg: dlNetFail.msg, skipped: dlNetFail.skipped } : null
         const payload = queued ? { ...list, ...extra, autoQueued: queued, netFail } : { ...list, ...extra, netFail }
         LIB_RES = { key: libKey, at: Date.now(), payload }
@@ -7361,6 +7421,13 @@ function maybeQueueQuickDownload(id, score) {
           ? setWorkCustomTags(state, name, body.tags)
           : addWorkToVirtualTag(state, name, body?.tag || '')
         if (r.ok) {
+          /* 被自定义标签改过的作品，也算“新加入”：把加入时间刷新成现在，作品库按加入时间排序时就排到最前。
+             设置里可以关掉（默认开）。只刷新已经在库里的那件，不凭空造卡片。 */
+          if (state?.config?.tagBumpNew !== false) {
+            const box = state.libraryAdded && state.libraryAdded[name]
+            if (box && typeof box === 'object') state.libraryAdded[name] = { ...box, at: new Date().toISOString(), tagBumped: true }
+          }
+          try { resetLibAll() } catch { /* ignore */ }
           save()
           const add = (Array.isArray(body?.tags) ? body.tags : [body?.tag]).map(normalizeTagName)
           try {
